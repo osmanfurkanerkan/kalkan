@@ -1,0 +1,19 @@
+# ==============================================================================
+# KALKAN — Prometheus Metrik Toplama Yapılandırması
+# [ÖĞREN] Prometheus "pull" (çekme) modeliyle çalışır: her 15 sn'de hedeflerin
+#         `/metrics` uç noktasından sayısal ölçümleri çeker.
+# ==============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Faz 1+ itibarıyla KALKAN servisleri buraya eklenecektir:
+  # - job_name: "kalkan-services"
+  #   static_configs:
+  #     - targets: ["host.docker.internal:8001"]

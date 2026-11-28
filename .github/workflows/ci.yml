@@ -1,0 +1,49 @@
+# [NEDEN] Her PR'da otomatik çalışan temel güvenlik ve repo hijyeni kontrolleri.
+# Servisler eklendikçe dil bazlı (Python, Java, Go, Rust, C#) test job'ları path filtresiyle eklenecektir.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Gizli Bilgi Taraması (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks ile gizli anahtar taraması
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  repo-checks:
+    name: Temel Repo Kontrolleri
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: .env dosyasının repoya girmediğini doğrula
+        run: |
+          if [ -f ".env" ]; then
+            echo "HATA: .env dosyası repoya eklenmemeli!"
+            exit 1
+          fi
+          echo "OK: .env repoda yok."
+
+      - name: Temel dokümanların varlığını doğrula
+        run: |
+          test -f docs/KALKAN_PROJE.md
+          test -f AGENTS.md
+          test -f .env.example
+          echo "OK: Temel proje dosyaları mevcut."

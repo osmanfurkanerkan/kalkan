@@ -51,16 +51,7 @@ Bu dosya projenin **"anayasası"**dır. İki okuyucusu vardır:
 - Ajana her yeni görevde şu cümleyle başlanır: *"`docs/PROJE.md` dosyasını oku, özellikle Bölüm 2'deki kurallara uy. Şu an Faz X'teyiz, görev: ..."*
 - Bir karar verildiğinde ilgili bölüm güncellenir ve `docs/adr/` klasörüne bir **ADR** (Architecture Decision Record, yani "mimari karar kaydı") eklenir.
 
-> 🔀 **Emin olmadığım nokta — ajanın kuralları otomatik okuması:** Antigravity'nin proje kurallarını otomatik okuduğu dosya adı/konumu kesin değil (ürün çok yeni). Seçenekler:
->
-> | Seçenek | Ne yapılır |
-> |---|---|
-> | A | Repo köküne `GEMINI.md` koy, içine "Önce `docs/PROJE.md`'yi oku" yaz |
-> | B | Repo köküne `AGENTS.md` koy (birçok ajan aracının ortak standardı) |
-> | C | Antigravity ayarlarındaki "Rules / Workspace rules" bölümüne Bölüm 2'yi yapıştır |
-> | D | Hiçbirine güvenme, her görevde dosyayı elle referans ver |
->
-> **Önerim:** A + B birlikte (iki küçük yönlendirme dosyası), ayrıca D'yi alışkanlık edin. Antigravity dokümanında doğrusunu bulunca bu kutuyu güncelle.
+> ✅ **Karar (ADR-005):** Antigravity'nin repo kökündeki `AGENTS.md`, `GEMINI.md` ve `.agents/rules/*.md` dosyalarını otomatik keşfettiği doğrulandı. Tek doğru kaynak (single source of truth) olarak repo kökünde **`AGENTS.md`** kullanıyoruz.
 
 ---
 
@@ -1665,7 +1656,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | C. NATS JetStream | Hafif, hızlı | Sektörde Kafka kadar yaygın değil | Orta |
 | D. Redpanda | Kafka uyumlu, tek binary, hafif | Lisans ve topluluk farkları | Yüksek (Kafka bilgisi aynen geçerli) |
 
-**Önerim:** A. Bilgisayar zorlanırsa yerelde D ile değiştirilebilir (istemci kodu aynı kalır).
+**Karar: A — Apache Kafka (KRaft) (ADR-002).** Bilgisayar zorlanırsa yerelde D (Redpanda) ile değiştirilebilir (istemci kodu aynı kalır).
 
 ### D-02: Olay şema formatı ve registry
 
@@ -1677,7 +1668,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | D. JSON Schema | Okunabilir, kolay; büyük ve yavaş |
 | Zarf: **E. Kendi zarfımız** / F. CloudEvents standardı | CloudEvents bir endüstri standardı, öğrenmeye değer |
 
-**Önerim:** A + E ile başla; Faz 12'de F'yi değerlendir.
+**Karar: A + E — Protobuf + Apicurio Registry + Kendi Olay Zarfımız (ADR-003).** Faz 12'de F (CloudEvents) değerlendirilebilir.
 
 ### D-03: API Gateway
 
@@ -1768,7 +1759,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | **B. Tek PostgreSQL sunucusu, servis başına ayrı veritabanı + ayrı kullanıcı** | Hafif, kural yine korunur |
 | C. Tek veritabanı, servis başına ayrı şema | En hafif; disiplin gerektirir |
 
-**Önerim:** B ile başla, Faz 12'de A.
+**Karar: B — Tek PostgreSQL container + servis başına ayrı veritabanı ve ayrı kullanıcı (ADR-004).** Faz 12 Kubernetes'te A'ya geçilir.
 
 ### D-12: Outbox yayıncısı
 
@@ -1806,7 +1797,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | **A. Monorepo** | Tek yerde her şey; sözleşmeler ortak; ajanın bağlamı tek repoda |
 | B. Polyrepo (her servis ayrı repo) | Gerçek mikroservis ekiplerine daha yakın; yönetimi zor |
 
-**Önerim:** A.
+**Karar: A — Monorepo (ADR-001).**
 
 ### D-16: C# servislerinin kapsamı
 
@@ -1820,7 +1811,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 
 ### D-17: Ajan kural dosyası
 
-Bkz. [Bölüm 1](#1-bu-doküman-nedir-nasıl-kullanılır).
+**Karar: B — Repo kökünde tek dosya `AGENTS.md` (ADR-005).** Bkz. [Bölüm 1](#1-bu-doküman-nedir-nasıl-kullanılır).
 
 ---
 

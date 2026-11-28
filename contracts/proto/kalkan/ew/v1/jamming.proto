@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package kalkan.ew.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// anomaly-svc tarafından jamming (karıştırma) şüphesi tespit edildiğinde yayınlanır.
+// Topic: ew.jamming.detected.v1  |  Key: sensor_id
+message JammingDetected {
+  string anomaly_id = 1;
+  string sensor_id = 2;
+  double f_low_hz = 3;
+  double f_high_hz = 4;
+  // 0.0 - 1.0 arası jamming şüphe skoru.
+  double score = 5;
+  // Bant enerjisinin taban çizgisi (baseline) üzerindeki sapması (dB).
+  double excess_power_db = 6;
+  google.protobuf.Timestamp first_seen = 7;
+  repeated string evidence_detection_ids = 8;
+  string detector_model_version = 9;
+}
+
+// Daha önce tespit edilen jamming durumu sona erdiğinde yayınlanır (FR-A10).
+// Topic: ew.jamming.cleared.v1  |  Key: sensor_id
+message JammingCleared {
+  string anomaly_id = 1;
+  string sensor_id = 2;
+  google.protobuf.Timestamp cleared_at = 3;
+  uint64 duration_sec = 4;
+}

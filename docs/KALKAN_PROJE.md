@@ -64,7 +64,8 @@ Bu dosya projenin **"anayasası"**dır. İki okuyucusu vardır:
 Bu projede amaç sadece çalışan bir yazılım değil, **Osman'ın mikroservis mimarisini, dağıtık sistemleri, veritabanı tasarımını ve yeni dilleri (Go, Rust, C#) gerçekten öğrenmesi**dir. Bu yüzden:
 
 1. **Yeni bir kavram ilk kez geçtiğinde** (ör. "outbox pattern", "consumer group", "idempotency"), kod yazmadan önce **3-6 cümlelik sade Türkçe açıklama** yap. İngilizce terimi koru, yanına parantez içinde Türkçe anlamını yaz.
-2. **Her önemli görevin sonunda** (her küçük soru-cevapta değil) şu başlığı yaz:
+2. **Her önemli adımın / PR'ın / oturumun sonunda** (her küçük soru-cevapta değil) şu iki kısa bölümü yaz:
+   - **Az önce ne yaptık? (sade özet):** Teknik jargona boğmadan, gündelik benzetmeyle "şu an ne inşa ettik ve neden önemli?" bilgisini 3–5 maddede anlat ki Osman hiçbir adımı kaçırmadan tam kavrasın.
    - `### Bu adımda öğrendiğin kavramlar` (madde madde, kısa)
    - *(Not: "Kendini test et" soruları her adımda sorulmaz; yalnızca Osman özellikle isterse eklenir.)*
 3. **Küçük adımlarla ilerle.** Bir görevde en fazla bir servisin bir özelliğine dokun. Dev bir "her şeyi yaz" çıktısı üretme.

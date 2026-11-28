@@ -1,0 +1,11 @@
+# [NEDEN] Buf, .proto dosyalarını 5 dil için derlemeden önce sözdizimi, adlandırma
+#         standardı (lint) ve geriye dönük uyumluluk (breaking change) açısından denetler.
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

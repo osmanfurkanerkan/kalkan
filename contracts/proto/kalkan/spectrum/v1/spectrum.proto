@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package kalkan.spectrum.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// dsp-svc'nin STFT/FFT ile ürettiği spektrogram MinIO'ya yazıldığında yayınlanır.
+// Topic: spectrum.frames.v1  |  Key: sensor_id
+message SpectrogramFrameReady {
+  string frame_id = 1;
+  string sensor_id = 2;
+  string session_id = 3;
+  string source_block_id = 4;
+  google.protobuf.Timestamp frame_start = 5;
+  uint32 duration_ms = 6;
+  double f_start_hz = 7;
+  double f_end_hz = 8;
+  uint32 fft_size = 9;
+  uint32 hop_size = 10;
+  uint32 image_width_px = 11;
+  uint32 image_height_px = 12;
+  string bucket = 13;
+  string object_key = 14;
+}
+
+// YOLO tespit sınıfları (Bölüm 7.1.4).
+enum DetectionLabel {
+  DETECTION_LABEL_UNSPECIFIED = 0;
+  DETECTION_LABEL_SIGNAL = 1;
+  DETECTION_LABEL_WIDEBAND_NOISE = 2;
+  DETECTION_LABEL_SWEEP = 3;
+  DETECTION_LABEL_BURST = 4;
+}
+
+// Tek bir sinyal veya jammer adayı tespiti (piksel değil, gerçek UTC/Hz birimleriyle — FR-A07).
+message SpectrumDetection {
+  string detection_id = 1;
+  DetectionLabel label = 2;
+  google.protobuf.Timestamp t_start = 3;
+  google.protobuf.Timestamp t_end = 4;
+  double f_low_hz = 5;
+  double f_high_hz = 6;
+  double confidence = 7;
+  // Modülasyon sınıflandırması (yalnızca SIGNAL etiketi için classifier-svc yanıt verirse dolar).
+  string modulation = 8;
+  double modulation_confidence = 9;
+}
+
+// detector-svc'nin bir spektrogram karesi için bulduğu tüm tespitler.
+// Topic: spectrum.detections.v1  |  Key: sensor_id
+message DetectionsPublished {
+  string frame_id = 1;
+  string sensor_id = 2;
+  string session_id = 3;
+  string detector_model_version = 4;
+  repeated SpectrumDetection detections = 5;
+}

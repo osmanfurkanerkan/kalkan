@@ -1,0 +1,69 @@
+# ==============================================================================
+# KALKAN — Kafka Topic Kataloğu (Bölüm 8.2)
+# [NEDEN] Tüm topic isimleri, partition sayısı, anahtar (key) ve saklama süresi
+#         tek merkezi dosyada tutulur; servisler kafasına göre topic uydurmaz.
+# Adlandırma kuralı: <alan>.<varlık>.<olay>.v<sürüm>
+# ==============================================================================
+
+version: 1
+
+topics:
+  # --- Modül A: KALKAN-SPEKTRUM ---
+  - name: spectrum.iq.blocks.v1
+    partitions: 3
+    retention_ms: 3600000          # 1 saat
+    key: sensor_id
+    payload_proto: kalkan.spectrum.v1.IqBlockStored
+    producer: sensor-ingest
+    consumers:
+      - dsp-svc
+    description: "MinIO'ya yazılan ham IQ bloğunun claim-check referansı"
+
+  - name: spectrum.frames.v1
+    partitions: 3
+    retention_ms: 21600000         # 6 saat
+    key: sensor_id
+    payload_proto: kalkan.spectrum.v1.SpectrogramFrameReady
+    producer: dsp-svc
+    consumers:
+      - detector-svc
+      - spectrum-query-svc
+    description: "STFT ile üretilen spektrogram görüntüsü hazır"
+
+  - name: spectrum.detections.v1
+    partitions: 3
+    retention_ms: 604800000        # 7 gün
+    key: sensor_id
+    payload_proto: kalkan.spectrum.v1.DetectionsPublished
+    producer: detector-svc
+    consumers:
+      - anomaly-svc
+      - spectrum-query-svc
+    description: "YOLO tespit kutuları (UTC/Hz) ve varsa modülasyon sınıfı"
+
+  - name: ew.jamming.detected.v1
+    partitions: 3
+    retention_ms: 2592000000       # 30 gün
+    key: sensor_id
+    payload_proto: kalkan.ew.v1.JammingDetected
+    producer: anomaly-svc
+    consumers:
+      - alert-svc
+      - mission-orchestrator
+      - spectrum-query-svc
+    description: "Bant bazlı jamming şüphesi olayı"
+
+  - name: ew.jamming.cleared.v1
+    partitions: 3
+    retention_ms: 2592000000       # 30 gün
+    key: sensor_id
+    payload_proto: kalkan.ew.v1.JammingCleared
+    producer: anomaly-svc
+    consumers:
+      - alert-svc
+      - mission-orchestrator
+      - spectrum-query-svc
+    description: "Aktif jamming şüphesi sona erdi"
+
+  # --- Ortak DLQ Politikası ---
+  # İşlenemeyen (kalıcı hatalı) mesajlar `<topic>.dlq` kanalına 14 gün saklamayla taşınır.

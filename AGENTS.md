@@ -16,4 +16,4 @@ Bu repoda çalışmaya başlamadan önce **`docs/KALKAN_PROJE.md`** dosyasını 
    - Gizli bilgileri (şifre, token) koda yazma; `.env.example` + ortam değişkeni kullan.
 7. **Git ve Pull Request akışı:** `main` dalına doğrudan push yapılmaz. Her iş kısa ömürlü bir dalda (`feat/`, `fix/`, `docs/`, `chore/`) yapılır ve Pull Request (PR) ile birleştirilir.
 8. **Kapsam dışı (kesin sınır):** Gerçek RF yayını, jamming sinyali üretip donanıma gönderme, hedefleme ve gerçek askeri/gizli protokoller kesinlikle kapsam dışıdır.
-9. **Görev sonu:** Önemli görevlerin sonunda `### Bu adımda öğrendiğin kavramlar` bölümünü ekle. "Kendini test et" sorularını yalnızca Osman isterse ekle.
+9. **Görev / PR sonu:** Her önemli adımın veya PR'ın sonunda önce sade Türkçe ile **"Az önce ne yaptık?"** özeti ver (Osman ne yapıldığını tam anlasın), ardından `### Bu adımda öğrendiğin kavramlar` bölümünü ekle. "Kendini test et" sorularını yalnızca Osman isterse ekle.

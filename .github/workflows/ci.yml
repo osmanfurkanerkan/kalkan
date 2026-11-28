@@ -47,3 +47,19 @@ jobs:
           test -f AGENTS.md
           test -f .env.example
           echo "OK: Temel proje dosyaları mevcut."
+
+  proto-check:
+    name: Sözleşme Doğrulaması (Buf Lint & Build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Buf kur
+        uses: bufbuild/buf-setup-action@v1
+
+      - name: Protobuf lint ve derleme kontrolü
+        working-directory: contracts/proto
+        run: |
+          buf lint
+          buf build

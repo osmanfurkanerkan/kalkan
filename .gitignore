@@ -1,0 +1,73 @@
+# ==============================================================================
+# KALKAN — Çok Dilli Monorepo .gitignore
+# ==============================================================================
+
+# [DİKKAT] Gizli bilgiler ve yerel ortam değişkenleri ASLA repoya girmez
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# İşletim sistemi ve IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Java / Gradle / Maven
+.gradle/
+**/build/
+**/target/
+*.class
+*.jar
+!gradle-wrapper.jar
+
+# Go
+*.out
+*.test
+
+# Rust (binary servislerde Cargo.lock repoda tutulur, sadece derleme çıktısı yoksayılır)
+**/target/
+
+# C# / .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# Frontend (c2-ui)
+node_modules/
+**/dist/
+.vite/
+
+# Yapay zekâ veri setleri, ham IQ kayıtları ve eğitilmiş ağırlıklar (MinIO'da tutulur)
+ml/datasets/raw/
+ml/datasets/generated/
+ml/artifacts/
+*.iq
+*.onnx
+*.pt
+*.pth
+*.hdf5
+*.h5
+
+# Geçici dosyalar ve loglar
+*.log
+tmp/

@@ -3,28 +3,42 @@
 # [NEDEN] Tüm geliştirme ve altyapı komutlarını tek, akılda kalıcı girişte toplamak.
 # ==============================================================================
 
+# [NEDEN] macOS'ta Docker Desktop ikili dosyaları (docker ve docker-credential-desktop)
+#         /Applications/Docker.app/Contents/Resources/bin altında durur.
+#         export PATH alt süreçlere (docker-credential-desktop), DOCKER ise GNU Make'e yolu verir.
+export PATH  := $(PATH):/Applications/Docker.app/Contents/Resources/bin:$(HOME)/.docker/bin
+DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Docker.app/Contents/Resources/bin/docker)
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean
+.PHONY: help up down restart status logs clean kafka-smoke db-check
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 up: ## Yerel altyapıyı (Kafka, Postgres, Redis, MinIO, Prometheus, Grafana) başlatır
 	@if [ ! -f "$(ENV_FILE)" ]; then echo "[DİKKAT] .env bulunamadı. Önce: cp .env.example .env"; exit 1; fi
-	docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) up -d
+	$(DOCKER) compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) up -d
 
 down: ## Yerel altyapıyı durdurur (veriler volume'larda saklanır)
-	docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down
+	$(DOCKER) compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down
 
 clean: ## Altyapıyı ve yerel veritabanı/Kafka volume'larını tamamen sıfırlar
-	docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down -v
+	$(DOCKER) compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down -v
 
 restart: down up ## Altyapıyı yeniden başlatır
 
 status: ## Çalışan container'ların sağlık durumunu gösterir
-	docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) ps
+	$(DOCKER) compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) ps
 
 logs: ## Tüm altyapı loglarını canlı izler (Ctrl+C ile çık)
-	docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) logs -f --tail=100
+	$(DOCKER) compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) logs -f --tail=100
+
+kafka-smoke: ## Kafka'ya örnek bir mesaj yazıp geri okuyarak çalıştığını doğrular
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic kalkan.smoke.v1 --partitions 3 --replication-factor 1
+	@echo "kalkan-hello-world" | $(DOCKER) exec -i kalkan-kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic kalkan.smoke.v1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic kalkan.smoke.v1 --from-beginning --max-messages 1 --timeout-ms 5000
+
+db-check: ## 4 servis veritabanının ve PostGIS/TimescaleDB eklentilerinin hazır olduğunu doğrular
+	$(DOCKER) exec kalkan-postgres psql -U kalkan_admin -d postgres -c "\l"
+	$(DOCKER) exec kalkan-postgres psql -U kalkan_admin -d spectrum_db -c "SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis','timescaledb');"

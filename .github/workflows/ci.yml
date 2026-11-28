@@ -57,6 +57,10 @@ jobs:
 
       - name: Buf kur
         uses: bufbuild/buf-setup-action@v1
+        with:
+          # [NEDEN] GitHub paylaşmalı runner IP'leri anonim API limitine (rate limit) takılmasın diye
+          #         yerleşik GITHUB_TOKEN veriyoruz.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Protobuf lint ve derleme kontrolü
         working-directory: contracts/proto

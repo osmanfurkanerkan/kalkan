@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package kalkan.common.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Tüm Kafka olaylarını saran ortak zarf (ADR-003, Bölüm 8.3).
+// [NEDEN] Her olay aynı üst verileri (idempotency, izleme, nedensellik) taşıdığı için
+//         tüm dillerde (Python, Java, Go, Rust, C#) tek bir ortak tüketici katmanı yazılabilir.
+message EventEnvelope {
+  // Olayın benzersiz UUID kimliği — tüketicilerde idempotency (tekrar engelleme) için kullanılır.
+  string event_id = 1;
+
+  // Olay türü adı (ör. "spectrum.iq.blocks.v1", "ew.jamming.detected.v1").
+  string event_type = 2;
+
+  // Şema sürüm numarası (ör. 1).
+  int32 schema_version = 3;
+
+  // Olayın gerçekleştiği UTC zaman damgası.
+  google.protobuf.Timestamp occurred_at = 4;
+
+  // Olayı üreten servisin adı (ör. "sensor-ingest", "anomaly-svc").
+  string producer = 5;
+
+  // Aynı iş akışına ait tüm olayları bağlayan korelasyon kimliği (UUID).
+  string correlation_id = 6;
+
+  // Bu olaya doğrudan sebep olan bir önceki olayın kimliği (UUID, ilk olayda boş olabilir).
+  string causation_id = 7;
+
+  // [NEDEN] `google.protobuf.Any` yerine ham Protobuf `bytes` kullanıyoruz;
+  //         çünkü 5 farklı dilde (özellikle Rust `prost`) `Any` tip-URL eşlemesi karmaşıktır.
+  //         `event_type` + `schema_version` alanı alıcıya hangi mesaj tipini çözeceğini kesin söyler.
+  bytes payload = 8;
+}

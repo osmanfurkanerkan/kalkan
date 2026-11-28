@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -42,3 +42,11 @@ kafka-smoke: ## Kafka'ya örnek bir mesaj yazıp geri okuyarak çalıştığın�
 db-check: ## 4 servis veritabanının ve PostGIS/TimescaleDB eklentilerinin hazır olduğunu doğrular
 	$(DOCKER) exec kalkan-postgres psql -U kalkan_admin -d postgres -c "\l"
 	$(DOCKER) exec kalkan-postgres psql -U kalkan_admin -d spectrum_db -c "SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis','timescaledb');"
+
+proto-check: ## contracts/proto altındaki tüm .proto dosyalarını Buf ile doğrular (lint + build)
+	@if command -v buf >/dev/null 2>&1; then \
+		cd contracts/proto && buf lint && buf build; \
+	else \
+		$(DOCKER) run --rm -v "$(CURDIR)/contracts/proto:/workspace" -w /workspace bufbuild/buf:1.47.2 lint && \
+		$(DOCKER) run --rm -v "$(CURDIR)/contracts/proto:/workspace" -w /workspace bufbuild/buf:1.47.2 build; \
+	fi

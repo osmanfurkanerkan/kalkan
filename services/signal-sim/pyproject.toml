@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+pythonpath = ["src", "generated"]
+testpaths = ["tests"]
+addopts = "-v --cov=signal_sim --cov-report=term-missing"

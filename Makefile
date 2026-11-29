@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -77,3 +77,26 @@ faz1-e2e: build-sensor-ingest build-signal-sim ## Faz 1 canlı uçtan uca demo (
 		-v "$(CURDIR)/tmp:/out" \
 		kalkan-signal-sim:dev \
 		python -m signal_sim.main --scenario /app/scenarios/faz1_demo.yaml --target kalkan-sensor-ingest:50051 --gt-output /out/ground_truth.jsonl
+
+build-spectrum-query: ## spectrum-query-svc (Java 21 / Spring Boot) Docker imajını derler
+	$(DOCKER) build -t kalkan-spectrum-query-svc:dev -f services/spectrum-query-svc/Dockerfile .
+
+test-spectrum-query: ## spectrum-query-svc JUnit 5 birim ve controller testlerini Gradle/JDK21 container içinde çalıştırır
+	$(DOCKER) run --rm \
+		-v "$(CURDIR):/workspace" \
+		-v kalkan_gradle_cache:/home/gradle/.gradle \
+		-w /workspace/services/spectrum-query-svc \
+		gradle:8.11-jdk21 \
+		gradle --no-daemon test
+
+faz2-e2e: build-spectrum-query build-sensor-ingest ## Faz 2 canlı Kafka -> spectrum-query-svc (Java) -> PostgreSQL/TimescaleDB + idempotency doğrulaması
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.frames.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.detections.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic ew.jamming.detected.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic ew.jamming.cleared.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) rm -f kalkan-spectrum-query-svc >/dev/null 2>&1 || true
+	$(DOCKER) run -d --name kalkan-spectrum-query-svc --network kalkan-net \
+		-p 8082:8082 \
+		-e POSTGRES_HOST=postgres \
+		-e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 \
+		kalkan-spectrum-query-svc:dev

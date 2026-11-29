@@ -30,6 +30,8 @@ venv/
 .coverage
 htmlcov/
 *.egg-info/
+# [NEDEN] .proto dosyalarından üretilen kodlar Git'e eklenmez, her derlemede contracts/'tan taze üretilir.
+services/*/generated/
 
 # Java / Gradle / Maven
 .gradle/

@@ -68,6 +68,7 @@ Bu projede amaç sadece çalışan bir yazılım değil, **Osman'ın mikroservis
    - **Az önce ne yaptık? (sade özet):** Teknik jargona boğmadan, gündelik benzetmeyle "şu an ne inşa ettik ve neden önemli?" bilgisini 3–5 maddede anlat ki Osman hiçbir adımı kaçırmadan tam kavrasın.
    - `### Bu adımda öğrendiğin kavramlar` (madde madde, kısa)
    - *(Not: "Kendini test et" soruları her adımda sorulmaz; yalnızca Osman özellikle isterse eklenir.)*
+   - *(Faz sonu belgesi: Her faz tamamlandığında `docs/KALKAN_Proje_ve_Mulakat_Ozeti.docx` dosyası şişirmeden, yalnızca o fazın özeti, ölçümleri ve mülakat notlarıyla güncellenir.)*
 3. **Küçük adımlarla ilerle.** Bir görevde en fazla bir servisin bir özelliğine dokun. Dev bir "her şeyi yaz" çıktısı üretme.
 4. **Önce plan, sonra kod.** Kod yazmadan önce 5-10 maddelik plan göster ve onay bekle (basit düzeltmeler hariç).
 5. Osman "bunu kendim yazacağım" derse **kodu yazma**; sadece ipucu, iskelet ve kontrol listesi ver.

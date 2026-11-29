@@ -67,3 +67,27 @@ jobs:
         run: |
           buf lint
           buf build
+
+  sensor-ingest-test:
+    name: sensor-ingest (Python 3.12 Birim & gRPC Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/sensor-ingest/requirements.txt
+
+      - name: Bağımlılıkları kur ve Protobuf kodlarını üret
+        run: |
+          pip install -r services/sensor-ingest/requirements.txt
+          chmod +x tools/proto/gen_python.sh
+          ./tools/proto/gen_python.sh services/sensor-ingest/generated
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/sensor-ingest
+        run: pytest --cov-fail-under=70

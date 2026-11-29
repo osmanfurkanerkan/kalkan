@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -50,3 +50,9 @@ proto-check: ## contracts/proto altındaki tüm .proto dosyalarını Buf ile do�
 		$(DOCKER) run --rm -v "$(CURDIR)/contracts/proto:/workspace" -w /workspace bufbuild/buf:1.47.2 lint && \
 		$(DOCKER) run --rm -v "$(CURDIR)/contracts/proto:/workspace" -w /workspace bufbuild/buf:1.47.2 build; \
 	fi
+
+build-sensor-ingest: ## sensor-ingest Python Docker imajını derler
+	$(DOCKER) build -t kalkan-sensor-ingest:dev -f services/sensor-ingest/Dockerfile .
+
+test-sensor-ingest: build-sensor-ingest ## sensor-ingest birim ve gRPC testlerini Python 3.12 container içinde çalıştırır
+	$(DOCKER) run --rm kalkan-sensor-ingest:dev pytest --cov-fail-under=70

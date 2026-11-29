@@ -17,3 +17,4 @@ Bu repoda çalışmaya başlamadan önce **`docs/KALKAN_PROJE.md`** dosyasını 
 7. **Git ve Pull Request akışı:** `main` dalına doğrudan push yapılmaz. Her iş kısa ömürlü bir dalda (`feat/`, `fix/`, `docs/`, `chore/`) yapılır ve Pull Request (PR) ile birleştirilir.
 8. **Kapsam dışı (kesin sınır):** Gerçek RF yayını, jamming sinyali üretip donanıma gönderme, hedefleme ve gerçek askeri/gizli protokoller kesinlikle kapsam dışıdır.
 9. **Görev / PR sonu:** Her önemli adımın veya PR'ın sonunda önce sade Türkçe ile **"Az önce ne yaptık?"** özeti ver (Osman ne yapıldığını tam anlasın), ardından `### Bu adımda öğrendiğin kavramlar` bölümünü ekle. "Kendini test et" sorularını yalnızca Osman isterse ekle.
+10. **Faz sonu Word özeti:** Her faz tamamlandığında `docs/KALKAN_Proje_ve_Mulakat_Ozeti.docx` dosyasını şişirmeden, yalnızca o fazın özeti, alınan kararlar, ölçümler ve mülakat notlarıyla güncelle.

@@ -115,3 +115,25 @@ jobs:
       - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
         working-directory: services/signal-sim
         run: pytest --cov-fail-under=70
+
+  spectrum-query-test:
+    name: spectrum-query-svc (Java 21 Spring Boot Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Java 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Gradle 8.11 kur ve testleri çalıştır
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: JUnit 5 testleri ve derleme
+        working-directory: services/spectrum-query-svc
+        run: gradle --no-daemon test bootJar

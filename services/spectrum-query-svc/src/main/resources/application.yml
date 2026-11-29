@@ -1,0 +1,51 @@
+server:
+  port: ${SPECTRUM_QUERY_PORT:8082}
+
+spring:
+  application:
+    name: spectrum-query-svc
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${SPECTRUM_DB_NAME:spectrum_db}
+    username: ${SPECTRUM_DB_USER:spectrum_user}
+    password: ${SPECTRUM_DB_PASS:spectrum_local_dev}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: spectrum-query-svc
+      # [NEDEN] İlk kez başlayan tüketici kaçırılan geçmiş olayları da okuyabilsin (earliest).
+      auto-offset-reset: earliest
+      # [DİKKAT] Otomatik offset commit KAPALI! İşlem veritabanına başarıyla yazıldıktan sonra
+      #          manuel onay (AckMode.MANUAL_IMMEDIATE) vereceğiz (Bölüm 8.5 at-least-once kuralı).
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    listener:
+      ack-mode: manual_immediate
+      missing-topics-fatal: false
+
+kalkan:
+  kafka:
+    enabled: ${KAFKA_LISTENER_ENABLED:true}
+    topics:
+      frames: spectrum.frames.v1
+      detections: spectrum.detections.v1
+      jamming-detected: ew.jamming.detected.v1
+      jamming-cleared: ew.jamming.cleared.v1
+
+# NFR-10: /actuator/health, /actuator/health/readiness ve /actuator/prometheus
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      service: spectrum-query-svc

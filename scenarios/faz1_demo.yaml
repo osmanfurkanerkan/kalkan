@@ -1,0 +1,78 @@
+# ==============================================================================
+# KALKAN — Faz 1 Demo Senaryosu (FR-A01, FR-A02, FR-A03)
+# 3 eşzamanlı sensör, tüm zorunlu sinyal türleri (BPSK, QPSK, 16QAM, FM) ve
+# iki jammer türü (geniş bant gürültü + frekans tarama / sweep).
+# [DİKKAT] Tamamen sentetik simülasyon verisidir; gerçek RF yayını yoktur.
+# ==============================================================================
+
+name: faz1_demo_three_sensors
+seed: 42
+duration_sec: 4.0
+chunk_samples: 32768
+
+sensors:
+  - sensor_id: S1
+    center_freq_hz: 433000000.0
+    sample_rate_hz: 250000.0
+    noise_floor_power: 1.0e-3
+    signals:
+      - kind: qpsk
+        label: signal
+        modulation: QPSK
+        start_sec: 0.2
+        end_sec: 3.5
+        freq_offset_hz: -50000.0
+        bandwidth_hz: 25000.0
+        snr_db: 12.0
+      - kind: wideband_noise
+        label: wideband_noise
+        modulation: null
+        start_sec: 1.5
+        end_sec: 3.8
+        freq_offset_hz: 30000.0
+        bandwidth_hz: 80000.0
+        snr_db: 18.0
+
+  - sensor_id: S2
+    center_freq_hz: 433500000.0
+    sample_rate_hz: 250000.0
+    noise_floor_power: 1.0e-3
+    signals:
+      - kind: bpsk
+        label: signal
+        modulation: BPSK
+        start_sec: 0.0
+        end_sec: 2.5
+        freq_offset_hz: -40000.0
+        bandwidth_hz: 20000.0
+        snr_db: 10.0
+      - kind: 16qam
+        label: signal
+        modulation: 16QAM
+        start_sec: 1.0
+        end_sec: 3.6
+        freq_offset_hz: 45000.0
+        bandwidth_hz: 30000.0
+        snr_db: 14.0
+
+  - sensor_id: S3
+    center_freq_hz: 434000000.0
+    sample_rate_hz: 250000.0
+    noise_floor_power: 1.0e-3
+    signals:
+      - kind: fm
+        label: signal
+        modulation: FM
+        start_sec: 0.3
+        end_sec: 3.2
+        freq_offset_hz: -60000.0
+        bandwidth_hz: 25000.0
+        snr_db: 15.0
+      - kind: sweep
+        label: sweep
+        modulation: null
+        start_sec: 1.2
+        end_sec: 3.9
+        freq_offset_hz: 20000.0
+        bandwidth_hz: 100000.0
+        snr_db: 16.0

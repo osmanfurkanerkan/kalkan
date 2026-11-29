@@ -1,0 +1,7 @@
+numpy==2.2.1
+PyYAML==6.0.2
+grpcio==1.68.1
+grpcio-tools==1.68.1
+protobuf==5.29.2
+pytest==8.3.4
+pytest-cov==6.0.0

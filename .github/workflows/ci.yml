@@ -137,3 +137,27 @@ jobs:
       - name: JUnit 5 testleri ve derleme
         working-directory: services/spectrum-query-svc
         run: gradle --no-daemon test bootJar
+
+  dsp-svc-test:
+    name: dsp-svc (Python 3.12 STFT & Kafka Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/dsp-svc/requirements.txt
+
+      - name: Bağımlılıkları kur ve Protobuf kodlarını üret
+        run: |
+          pip install -r services/dsp-svc/requirements.txt
+          chmod +x tools/proto/gen_python.sh
+          ./tools/proto/gen_python.sh services/dsp-svc/generated
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/dsp-svc
+        run: pytest --cov-fail-under=70

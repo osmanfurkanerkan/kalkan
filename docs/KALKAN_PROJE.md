@@ -1722,7 +1722,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | B. YOLOX | Apache-2.0 | Ticari dostu, kurulumu biraz daha zahmetli |
 | C. RT-DETR veya başka bir tespit modeli | Değişken | Karşılaştırma deneyi için |
 
-**Önerim:** A ile başla (repo açık kaynak olacak); README'de lisansı açıkça belirt. İleride B ile karşılaştırma iyi bir deney olur.
+**Karar: A — Ultralytics `yolo11n` (ADR-006).** Lisans (`AGPL-3.0`) README'de açıkça belirtilir; ONNX sayesinde ileride B/C ile kıyaslama yapılabilir.
 
 ### D-08: Model sunumu (serving)
 
@@ -1732,7 +1732,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | B. NVIDIA Triton Inference Server | Profesyonel, GPU paylaşımı; ağır |
 | C. TorchServe | PyTorch'a özel |
 
-**Önerim:** A; Faz 12'de B'yi değerlendir.
+**Karar: A — Servis içinde ONNX Runtime (ADR-007).** Faz 12'de B (Triton) değerlendirilebilir.
 
 ### D-09: Redis mi Valkey mi?
 

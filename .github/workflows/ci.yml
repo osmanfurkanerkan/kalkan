@@ -161,3 +161,23 @@ jobs:
       - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
         working-directory: services/dsp-svc
         run: pytest --cov-fail-under=70
+
+  ml-unit-test:
+    name: ml (Veri Seti & IoU/mAP Birim Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Hafif test bağımlılıklarını kur (PyTorch olmadan hızlı CI)
+        run: pip install numpy==2.2.1 Pillow==11.0.0 PyYAML==6.0.2 onnxruntime==1.20.1 pytest==8.3.4
+
+      - name: ML birim testlerini çalıştır
+        env:
+          PYTHONPATH: ml:services/signal-sim/src:services/dsp-svc/src
+        run: pytest ml/tests -v

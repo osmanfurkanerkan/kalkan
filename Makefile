@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -117,3 +117,19 @@ faz3-e2e: build-sensor-ingest build-signal-sim build-dsp build-spectrum-query ##
 	$(DOCKER) run -d --name kalkan-spectrum-query-svc --network kalkan-net -p 8082:8082 -e POSTGRES_HOST=postgres -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-spectrum-query-svc:dev
 	$(DOCKER) run -d --name kalkan-dsp-svc --network kalkan-net -p 8002:8002 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-dsp-svc:dev
 	$(DOCKER) run -d --name kalkan-sensor-ingest --network kalkan-net -p 50051:50051 -p 8001:8001 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e INGEST_BLOCK_SAMPLES=65536 kalkan-sensor-ingest:dev
+
+build-ml: ## Faz 4 YOLO11n eğitim ve değerlendirme Docker imajını derler
+	$(DOCKER) build -t kalkan-ml:dev -f ml/Dockerfile .
+
+test-ml: build-ml ## ML veri seti ve IoU/AP@0.5 birim testlerini çalıştırır
+	$(DOCKER) run --rm kalkan-ml:dev pytest ml/tests -v
+
+ml-train-eval: build-ml ## Sentetik spektrogram veri seti üretir, YOLO11n eğitir, ONNX'e çevirip mAP@0.5 ölçer
+	mkdir -p ml/datasets/generated ml/artifacts
+	$(DOCKER) run --rm --network kalkan-net \
+		-v "$(CURDIR)/ml/datasets/generated:/app/ml/datasets/generated" \
+		-v "$(CURDIR)/ml/artifacts:/app/ml/artifacts" \
+		kalkan-ml:dev /bin/sh -c "\
+		python ml/datasets/generate_yolo_dataset.py --out ml/datasets/generated/yolo_v1 --train 240 --val 60 --test 60 --seed 42 && \
+		python ml/training/train_yolo.py --data ml/datasets/generated/yolo_v1/dataset.yaml --epochs 20 --imgsz 320 --batch 16 --out-dir ml/artifacts/yolo11n-v1 --model-version yolo11n-v1 --upload-minio && \
+		python ml/evaluation/eval_detector.py --onnx ml/artifacts/yolo11n-v1/best.onnx --dataset ml/datasets/generated/yolo_v1 --imgsz 320 --out-json ml/artifacts/yolo11n-v1/eval_report.json"

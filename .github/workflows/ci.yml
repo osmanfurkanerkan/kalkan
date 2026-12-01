@@ -253,3 +253,37 @@ jobs:
       - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
         working-directory: services/anomaly-svc
         run: pytest --cov-fail-under=70
+
+  alert-svc-test:
+    name: alert-svc (C# / .NET 8 xUnit & Outbox Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: .NET 8 SDK kur
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: xUnit testleri ve Release derlemesi
+        working-directory: services/alert-svc
+        run: dotnet test AlertSvc.sln -c Release --verbosity normal
+
+  c2-ui-build:
+    name: c2-ui (Next.js / TypeScript Derleme Kontrolü)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Bağımlılıkları kur ve Next.js derlemesini doğrula
+        working-directory: apps/c2-ui
+        run: |
+          npm install --no-audit --no-fund
+          npm run build

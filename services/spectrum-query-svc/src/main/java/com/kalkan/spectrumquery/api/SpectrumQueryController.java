@@ -1,6 +1,7 @@
 package com.kalkan.spectrumquery.api;
 
 import com.kalkan.spectrumquery.api.dto.DetectionDto;
+import com.kalkan.spectrumquery.api.dto.FrameDto;
 import com.kalkan.spectrumquery.api.dto.JammingEventDto;
 import com.kalkan.spectrumquery.api.dto.SensorDto;
 import com.kalkan.spectrumquery.application.SpectrumRepository;
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Modül A CQRS okuma (sorgu) REST API'si (Bölüm 10.3, FR-A12).
  */
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api")
 public class SpectrumQueryController {
@@ -52,5 +55,13 @@ public class SpectrumQueryController {
             @RequestParam(defaultValue = "false") boolean active
     ) {
         return repository.findJammingEvents(active);
+    }
+
+    @GetMapping("/sensors/{sensorCode}/frames")
+    public List<FrameDto> getSensorFrames(
+            @PathVariable String sensorCode,
+            @RequestParam(defaultValue = "16") int limit
+    ) {
+        return repository.findRecentFrames(sensorCode, limit);
     }
 }

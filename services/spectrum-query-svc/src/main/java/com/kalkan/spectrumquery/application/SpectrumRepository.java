@@ -1,6 +1,7 @@
 package com.kalkan.spectrumquery.application;
 
 import com.kalkan.spectrumquery.api.dto.DetectionDto;
+import com.kalkan.spectrumquery.api.dto.FrameDto;
 import com.kalkan.spectrumquery.api.dto.JammingEventDto;
 import com.kalkan.spectrumquery.api.dto.SensorDto;
 import java.time.Instant;
@@ -72,4 +73,8 @@ public interface SpectrumRepository {
     List<DetectionDto> findDetections(String sensorCode, Instant from, Instant to, String label);
 
     List<JammingEventDto> findJammingEvents(boolean activeOnly);
+
+    default List<FrameDto> findRecentFrames(String sensorCode, int limit) {
+        return List.of();
+    }
 }

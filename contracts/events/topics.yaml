@@ -65,5 +65,15 @@ topics:
       - spectrum-query-svc
     description: "Aktif jamming şüphesi sona erdi"
 
+  - name: alerts.raised.v1
+    partitions: 3
+    retention_ms: 2592000000       # 30 gün
+    key: sensor_id
+    payload_proto: kalkan.alert.v1.AlertRaised
+    producer: alert-svc
+    consumers:
+      - c2-ui
+    description: "Outbox deseniyle yayınlanan komuta-kontrol alarm olayı"
+
   # --- Ortak DLQ Politikası ---
   # İşlenemeyen (kalıcı hatalı) mesajlar `<topic>.dlq` kanalına 14 gün saklamayla taşınır.

@@ -1,6 +1,7 @@
 package com.kalkan.spectrumquery.infrastructure;
 
 import com.kalkan.spectrumquery.api.dto.DetectionDto;
+import com.kalkan.spectrumquery.api.dto.FrameDto;
 import com.kalkan.spectrumquery.api.dto.JammingEventDto;
 import com.kalkan.spectrumquery.api.dto.SensorDto;
 import com.kalkan.spectrumquery.application.SpectrumRepository;
@@ -324,6 +325,34 @@ public class JdbcSpectrumRepository implements SpectrumRepository {
                             clearedTs != null ? clearedTs.toInstant() : null
                     );
                 }
+        );
+    }
+
+    @Override
+    public List<FrameDto> findRecentFrames(String sensorCode, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        return jdbc.query(
+                """
+                SELECT f.id, s.code AS sensor_code, f.frame_start, f.duration_ms,
+                       f.f_start_hz, f.f_end_hz, f.bucket, f.object_key
+                FROM spectrogram_frame f
+                JOIN sensor s ON s.id = f.sensor_id
+                WHERE s.code = ?
+                ORDER BY f.frame_start DESC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> new FrameDto(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("sensor_code"),
+                        rs.getTimestamp("frame_start").toInstant(),
+                        rs.getInt("duration_ms"),
+                        rs.getDouble("f_start_hz"),
+                        rs.getDouble("f_end_hz"),
+                        rs.getString("bucket"),
+                        rs.getString("object_key")
+                ),
+                sensorCode,
+                safeLimit
         );
     }
 }

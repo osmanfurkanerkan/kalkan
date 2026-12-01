@@ -205,3 +205,51 @@ jobs:
       - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
         working-directory: services/detector-svc
         run: pytest --cov-fail-under=70
+
+  classifier-svc-test:
+    name: classifier-svc (Python 3.12 gRPC & ONNX Modülasyon Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/classifier-svc/requirements.txt
+
+      - name: Bağımlılıkları kur ve Protobuf/gRPC kodlarını üret
+        run: |
+          pip install -r services/classifier-svc/requirements.txt
+          chmod +x tools/proto/gen_python.sh
+          ./tools/proto/gen_python.sh services/classifier-svc/generated
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/classifier-svc
+        run: pytest --cov-fail-under=70
+
+  anomaly-svc-test:
+    name: anomaly-svc (Python 3.12 Kayan Pencere & NFR-05 Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/anomaly-svc/requirements.txt
+
+      - name: Bağımlılıkları kur ve Protobuf kodlarını üret
+        run: |
+          pip install -r services/anomaly-svc/requirements.txt
+          chmod +x tools/proto/gen_python.sh
+          ./tools/proto/gen_python.sh services/anomaly-svc/generated
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/anomaly-svc
+        run: pytest --cov-fail-under=70

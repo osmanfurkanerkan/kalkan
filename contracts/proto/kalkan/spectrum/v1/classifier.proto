@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package kalkan.spectrum.v1;
+
+// Tespit edilen bir sinyal adayının modülasyon türünü (BPSK, QPSK, 16QAM, FM)
+// sınıflandıran senkron gRPC servisi (Faz 5 — FR-A08, NFR-09).
+service ModulationClassifierService {
+  rpc Classify(ClassifyRequest) returns (ClassifyResponse);
+}
+
+message ClassifyRequest {
+  string correlation_id = 1;
+  string sensor_id = 2;
+  string frame_id = 3;
+  string detection_id = 4;
+  // Taban banda indirilmiş (DDC + bant geçişli) karmaşık IQ kesiti (little-endian complex64).
+  bytes iq_cf32 = 5;
+  double sample_rate_hz = 6;
+  double bandwidth_hz = 7;
+}
+
+message ClassifyResponse {
+  string modulation = 1;
+  double confidence = 2;
+  string model_version = 3;
+  map<string, double> class_scores = 4;
+}

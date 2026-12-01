@@ -61,3 +61,23 @@ class DetectionPublisherPort(Protocol):
         correlation_id: str,
         causation_id: str,
     ) -> None: ...
+
+
+@dataclass(frozen=True)
+class ModulationPrediction:
+    modulation: str
+    confidence: float
+    model_version: str
+
+
+class ClassifierClientPort(Protocol):
+    def classify(
+        self,
+        iq_cf32: bytes,
+        sample_rate_hz: float,
+        bandwidth_hz: float,
+        correlation_id: str,
+        sensor_id: str,
+        frame_id: str,
+        detection_id: str,
+    ) -> tuple[ModulationPrediction | None, str]: ...

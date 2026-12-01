@@ -41,6 +41,12 @@ class DetectorMetrics:
             buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
             registry=self.registry,
         )
+        self.classifier_calls_total = Counter(
+            "kalkan_detector_classifier_calls_total",
+            "detector-svc -> classifier-svc gRPC cagri sonuclari (ok/error/circuit_open)",
+            ["outcome"],
+            registry=self.registry,
+        )
 
 
 def start_observability_server(port: int, metrics: DetectorMetrics, is_ready_fn) -> ThreadingHTTPServer:

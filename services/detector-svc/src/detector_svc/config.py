@@ -24,6 +24,13 @@ class Settings:
     minio_endpoint: str = "http://localhost:9000"
     minio_access_key: str = "kalkan_minio"
     minio_secret_key: str = "kalkan_minio_local_dev"
+    iq_bucket: str = "kalkan-iq"
+
+    # Opsiyonel classifier-svc gRPC bağlantısı (NFR-09: boşsa veya çökerse akış kesilmez)
+    classifier_grpc_target: str = ""
+    classifier_timeout_sec: float = 0.25
+    classifier_cb_failures: int = 3
+    classifier_cb_recovery_sec: float = 15.0
 
     # Kafka tüketici & üretici ayarları
     kafka_bootstrap_servers: str = "localhost:9092"
@@ -46,6 +53,11 @@ class Settings:
             minio_endpoint=os.getenv("MINIO_ENDPOINT", "http://localhost:9000"),
             minio_access_key=os.getenv("MINIO_ROOT_USER", "kalkan_minio"),
             minio_secret_key=os.getenv("MINIO_ROOT_PASS", "kalkan_minio_local_dev"),
+            iq_bucket=os.getenv("MINIO_BUCKET_IQ", "kalkan-iq"),
+            classifier_grpc_target=os.getenv("CLASSIFIER_GRPC_TARGET", ""),
+            classifier_timeout_sec=float(os.getenv("CLASSIFIER_TIMEOUT_SEC", "0.25")),
+            classifier_cb_failures=int(os.getenv("CLASSIFIER_CB_FAILURES", "3")),
+            classifier_cb_recovery_sec=float(os.getenv("CLASSIFIER_CB_RECOVERY_SEC", "15.0")),
             kafka_bootstrap_servers=os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092"),
             kafka_group_id=os.getenv("KAFKA_GROUP_ID", "detector-svc-v1"),
             kafka_topic_frames=os.getenv("KAFKA_TOPIC_FRAMES", "spectrum.frames.v1"),

@@ -10,6 +10,7 @@ import threading
 
 from confluent_kafka import Consumer, KafkaError
 
+from detector_svc.classifier_client import CircuitBreaker, GrpcClassifierClient
 from detector_svc.config import Settings
 from detector_svc.kafka_io import KafkaDetectionPublisher
 from detector_svc.metrics import DetectorMetrics, start_observability_server
@@ -81,12 +82,29 @@ def main() -> None:
         bootstrap_servers=settings.kafka_bootstrap_servers,
         topic=settings.kafka_topic_detections,
     )
+    classifier_client = None
+    if settings.classifier_grpc_target:
+        classifier_client = GrpcClassifierClient(
+            target=settings.classifier_grpc_target,
+            timeout_sec=settings.classifier_timeout_sec,
+            breaker=CircuitBreaker(
+                failure_threshold=settings.classifier_cb_failures,
+                recovery_timeout_sec=settings.classifier_cb_recovery_sec,
+            ),
+        )
+        logger.info(
+            f"classifier-svc istemcisi aktif (target={settings.classifier_grpc_target}, "
+            f"timeout={settings.classifier_timeout_sec}s)"
+        )
+
     service = DetectorService(
         store=store,
         engine=engine,
         publisher=publisher,
         model_version=settings.model_version,
         metrics=metrics,
+        classifier=classifier_client,
+        iq_bucket=settings.iq_bucket,
     )
 
     consumer = Consumer(
@@ -138,6 +156,8 @@ def main() -> None:
         ready = False
         consumer.close()
         publisher.close()
+        if classifier_client is not None:
+            classifier_client.close()
         http_server.shutdown()
         logger.info("detector-svc temiz sekilde kapatildi")
 

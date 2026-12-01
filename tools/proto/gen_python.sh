@@ -19,6 +19,7 @@ python3 -m grpc_tools.protoc \
   "${PROTO_ROOT}/kalkan/common/v1/envelope.proto" \
   "${PROTO_ROOT}/kalkan/spectrum/v1/ingest.proto" \
   "${PROTO_ROOT}/kalkan/spectrum/v1/spectrum.proto" \
+  "${PROTO_ROOT}/kalkan/spectrum/v1/classifier.proto" \
   "${PROTO_ROOT}/kalkan/ew/v1/jamming.proto"
 
 # Python'un alt klasörleri paket olarak tanıması için __init__.py oluştur

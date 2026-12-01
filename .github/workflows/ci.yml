@@ -181,3 +181,27 @@ jobs:
         env:
           PYTHONPATH: ml:services/signal-sim/src:services/dsp-svc/src
         run: pytest ml/tests -v
+
+  detector-svc-test:
+    name: detector-svc (Python 3.12 ONNX YOLO Tespit Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/detector-svc/requirements.txt
+
+      - name: Bağımlılıkları kur ve Protobuf kodlarını üret
+        run: |
+          pip install -r services/detector-svc/requirements.txt
+          chmod +x tools/proto/gen_python.sh
+          ./tools/proto/gen_python.sh services/detector-svc/generated
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/detector-svc
+        run: pytest --cov-fail-under=70

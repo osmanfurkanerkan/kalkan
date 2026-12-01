@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -133,3 +133,21 @@ ml-train-eval: build-ml ## Sentetik spektrogram veri seti üretir, YOLO11n eğit
 		python ml/datasets/generate_yolo_dataset.py --out ml/datasets/generated/yolo_v1 --train 240 --val 60 --test 60 --seed 42 && \
 		python ml/training/train_yolo.py --data ml/datasets/generated/yolo_v1/dataset.yaml --epochs 20 --imgsz 320 --batch 16 --out-dir ml/artifacts/yolo11n-v1 --model-version yolo11n-v1 --upload-minio && \
 		python ml/evaluation/eval_detector.py --onnx ml/artifacts/yolo11n-v1/best.onnx --dataset ml/datasets/generated/yolo_v1 --imgsz 320 --out-json ml/artifacts/yolo11n-v1/eval_report.json"
+
+build-detector: ## detector-svc (Python 3.12 + ONNX Runtime YOLO11n) Docker imajını derler
+	$(DOCKER) build -t kalkan-detector-svc:dev -f services/detector-svc/Dockerfile .
+
+test-detector: build-detector ## detector-svc birim ve koordinat/NMS testlerini Python 3.12 container içinde çalıştırır
+	$(DOCKER) run --rm kalkan-detector-svc:dev pytest --cov-fail-under=70
+
+faz4-e2e: build-sensor-ingest build-signal-sim build-dsp build-detector build-spectrum-query ## Faz 4 tam 5 servisli zincir (signal-sim -> sensor-ingest -> dsp-svc -> detector-svc -> spectrum-query-svc -> Postgres)
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.iq.blocks.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.frames.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.detections.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic ew.jamming.detected.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic ew.jamming.cleared.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) rm -f kalkan-detector-svc kalkan-dsp-svc kalkan-sensor-ingest kalkan-spectrum-query-svc >/dev/null 2>&1 || true
+	$(DOCKER) run -d --name kalkan-spectrum-query-svc --network kalkan-net -p 8082:8082 -e POSTGRES_HOST=postgres -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-spectrum-query-svc:dev
+	$(DOCKER) run -d --name kalkan-detector-svc --network kalkan-net -p 8003:8003 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e DETECTOR_MODEL_VERSION=yolo11n-v1 -e DETECTOR_MODEL_KEY=detector/yolo11n-v1/best.onnx kalkan-detector-svc:dev
+	$(DOCKER) run -d --name kalkan-dsp-svc --network kalkan-net -p 8002:8002 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-dsp-svc:dev
+	$(DOCKER) run -d --name kalkan-sensor-ingest --network kalkan-net -p 50051:50051 -p 8001:8001 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e INGEST_BLOCK_SAMPLES=65536 kalkan-sensor-ingest:dev

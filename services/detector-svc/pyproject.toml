@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+pythonpath = ["src", "generated"]
+testpaths = ["tests"]
+addopts = "-v --cov=detector_svc --cov-report=term-missing"

@@ -45,3 +45,18 @@
 
 - Sentetik test setindeki `mAP@0.5 = 1.000` skoru; bu ilk sürümde sinyallerin aynı karede frekans olarak çakışmaması, SNR'ın `≥ 0 dB` olması ve donanım bozulmalarının (multipath fading, frekans kayması, RTL-SDR DC spike) bulunmamasından kaynaklanır.
 - Gerçek sahada veya negatif SNR (`-10 .. -2 dB`) / çakışan sinyallerde doğruluk düşecektir (**domain shift**); bu nedenle ileride negatif SNR ve çakışan sinyal zorluk testi eklenerek modelin gerçek kırılma noktası ölçülecektir.
+
+---
+
+## 4. Canlı 5 Servisli Uçtan Uca Ölçüm (`detector-svc` — PR #9)
+
+Canlı zincir: `signal-sim` → `sensor-ingest` → `dsp-svc` → **`detector-svc` (ONNX Runtime)** → **`spectrum-query-svc` (Java 21)** → **PostgreSQL / TimescaleDB**
+
+| Ölçüm | Canlı Sonuç |
+|---|---|
+| İşlenen spektrogram karesi | **96 kare** (3 sensör × 32 kare, 0 hata) |
+| Saf ONNX çıkarım ortalaması (`kalkan_detector_inference_seconds`) | **16.77 ms / kare** (~59.6 FPS) |
+| Uçtan uca kare işleme (MinIO PNG + ONNX + UTC/Hz + Kafka) | **28.68 ms / kare** (~34.9 kare/sn) |
+| Canlı `detector-svc` konteyner RAM (`docker stats`) | **91.9 MiB** (PyTorch yok — edge dostu) |
+| PostgreSQL `spectrum_db.detection` canlı satırları (`model_version=yolo11n-v1`) | **136 tespit** — S1: `wideband_noise` (18, ort. güven 0.978) + `signal` (24); S2: `signal` (40, 0 jammer); S3: `sweep` (24, ort. güven 0.730) + `signal` (22) |
+| Birim test kapsamı (`make test-detector`) | **13/13 geçti, %79.40 kapsama** (hedef ≥ %70 ✅) |

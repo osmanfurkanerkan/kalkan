@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -187,3 +187,34 @@ faz5-e2e: build-sensor-ingest build-signal-sim build-dsp build-detector build-cl
 	$(DOCKER) run -d --name kalkan-detector-svc --network kalkan-net -p 8003:8003 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e DETECTOR_MODEL_VERSION=yolo11n-v1 -e DETECTOR_MODEL_KEY=detector/yolo11n-v1/best.onnx -e CLASSIFIER_GRPC_TARGET=kalkan-classifier-svc:50052 kalkan-detector-svc:dev
 	$(DOCKER) run -d --name kalkan-dsp-svc --network kalkan-net -p 8002:8002 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-dsp-svc:dev
 	$(DOCKER) run -d --name kalkan-sensor-ingest --network kalkan-net -p 50051:50051 -p 8001:8001 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e INGEST_BLOCK_SAMPLES=65536 kalkan-sensor-ingest:dev
+
+build-alert: ## alert-svc (C# / .NET 8 + EF Core + Outbox + SignalR) Docker imajını derler
+	$(DOCKER) build -t kalkan-alert-svc:dev -f services/alert-svc/Dockerfile .
+
+test-alert: ## alert-svc xUnit testlerini .NET 8 SDK container içinde çalıştırır
+	$(DOCKER) run --rm \
+		-v "$(CURDIR):/workspace" \
+		-v kalkan_nuget_cache:/root/.nuget/packages \
+		-w /workspace/services/alert-svc \
+		mcr.microsoft.com/dotnet/sdk:8.0 \
+		dotnet test AlertSvc.sln --verbosity normal
+
+build-ui: ## c2-ui (Next.js / React + Leaflet + SignalR) Docker imajını derler
+	$(DOCKER) build -t kalkan-c2-ui:dev -f apps/c2-ui/Dockerfile apps/c2-ui
+
+faz6-mvp1: build-sensor-ingest build-signal-sim build-dsp build-detector build-classifier build-anomaly build-spectrum-query build-alert build-ui ## Faz 6 🎯 MVP-1: Tüm Modül A + C# alert-svc + canlı C2 arayüzü (:3001)
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.iq.blocks.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.frames.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic spectrum.detections.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic ew.jamming.detected.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic ew.jamming.cleared.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic alerts.raised.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) rm -f kalkan-c2-ui kalkan-alert-svc kalkan-anomaly-svc kalkan-classifier-svc kalkan-detector-svc kalkan-dsp-svc kalkan-sensor-ingest kalkan-spectrum-query-svc >/dev/null 2>&1 || true
+	$(DOCKER) run -d --name kalkan-spectrum-query-svc --network kalkan-net -p 8082:8082 -e POSTGRES_HOST=postgres -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-spectrum-query-svc:dev
+	$(DOCKER) run -d --name kalkan-alert-svc --network kalkan-net -p 8083:8083 -e POSTGRES_HOST=postgres -e REDIS_CONNECTION=redis:6379 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-alert-svc:dev
+	$(DOCKER) run -d --name kalkan-classifier-svc --network kalkan-net -p 50052:50052 -p 8004:8004 -e MINIO_ENDPOINT=http://minio:9000 kalkan-classifier-svc:dev
+	$(DOCKER) run -d --name kalkan-anomaly-svc --network kalkan-net -p 8005:8005 -e REDIS_URL=redis://redis:6379/0 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-anomaly-svc:dev
+	$(DOCKER) run -d --name kalkan-detector-svc --network kalkan-net -p 8003:8003 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e DETECTOR_MODEL_VERSION=yolo11n-v1 -e DETECTOR_MODEL_KEY=detector/yolo11n-v1/best.onnx -e CLASSIFIER_GRPC_TARGET=kalkan-classifier-svc:50052 kalkan-detector-svc:dev
+	$(DOCKER) run -d --name kalkan-dsp-svc --network kalkan-net -p 8002:8002 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-dsp-svc:dev
+	$(DOCKER) run -d --name kalkan-sensor-ingest --network kalkan-net -p 50051:50051 -p 8001:8001 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e INGEST_BLOCK_SAMPLES=65536 kalkan-sensor-ingest:dev
+	$(DOCKER) run -d --name kalkan-c2-ui --network kalkan-net -p 3001:3001 kalkan-c2-ui:dev

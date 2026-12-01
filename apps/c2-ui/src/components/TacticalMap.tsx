@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import type { AlertDto, SensorDto } from "@/lib/types";
+
+interface Props {
+  sensors: SensorDto[];
+  alerts: AlertDto[];
+  selectedSensor: string;
+  onSelectSensor: (code: string) => void;
+}
+
+// Varsayılan simülasyon sensörleri tek site noktasında birleşmişse haritada ayırt edilebilir ofset verir.
+const SENSOR_OFFSETS: Record<string, [number, number]> = {
+  S1: [39.9334, 32.8597],
+  S2: [39.9620, 32.9120],
+  S3: [39.9040, 32.8980],
+};
+
+export default function TacticalMap({ sensors, alerts, selectedSensor, onSelectSensor }: Props) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: [39.9334, 32.885],
+      zoom: 12,
+      zoomControl: true,
+    });
+
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      maxZoom: 18,
+    }).addTo(map);
+
+    layerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const group = layerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    const activeJammingSensors = new Set(
+      alerts.filter((a) => a.status !== "resolved").map((a) => a.sensorId)
+    );
+
+    const list: Array<{ code: string; freqMHz: number; lat: number; lon: number }> =
+      sensors.length > 0
+        ? sensors.map((s) => {
+            const fallback = SENSOR_OFFSETS[s.code];
+            const lat = fallback ? fallback[0] : s.lat;
+            const lon = fallback ? fallback[1] : s.lon;
+            return { code: s.code, freqMHz: s.centerFreqHz / 1e6, lat, lon };
+          })
+        : Object.entries(SENSOR_OFFSETS).map(([code, [lat, lon]]) => ({
+            code,
+            freqMHz: 433.0,
+            lat,
+            lon,
+          }));
+
+    for (const s of list) {
+      const isJammed = activeJammingSensors.has(s.code);
+      const isSelected = s.code === selectedSensor;
+
+      if (isJammed) {
+        L.circle([s.lat, s.lon], {
+          radius: 1700,
+          color: "#ef4444",
+          fillColor: "#ef4444",
+          fillOpacity: 0.22,
+          weight: 2,
+          dashArray: "6 4",
+        }).addTo(group);
+      }
+
+      const marker = L.circleMarker([s.lat, s.lon], {
+        radius: isSelected ? 11 : 8,
+        color: isJammed ? "#f87171" : isSelected ? "#38bdf8" : "#4ade80",
+        fillColor: isJammed ? "#dc2626" : isSelected ? "#0284c7" : "#16a34a",
+        fillOpacity: 0.9,
+        weight: 2,
+      }).addTo(group);
+
+      marker.bindTooltip(
+        `<b>${s.code}</b> — ${s.freqMHz.toFixed(2)} MHz<br/>${isJammed ? "⚠️ AKTİF JAMMING" : "✅ TEMİZ"}`,
+        { direction: "top" }
+      );
+      marker.on("click", () => onSelectSensor(s.code));
+    }
+  }, [sensors, alerts, selectedSensor, onSelectSensor]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{ width: "100%", height: "340px", borderRadius: "8px", overflow: "hidden", border: "1px solid #1e293b" }}
+    />
+  );
+}

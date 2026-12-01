@@ -1,0 +1,62 @@
+export interface SensorDto {
+  id: string;
+  code: string;
+  kind: string;
+  centerFreqHz: number;
+  sampleRateHz: number;
+  bandwidthHz: number;
+  status: string;
+  lat: number;
+  lon: number;
+}
+
+export interface DetectionDto {
+  id: string;
+  sensorCode: string;
+  frameId: string;
+  label: string;
+  tStart: string;
+  tEnd: string;
+  fLowHz: number;
+  fHighHz: number;
+  confidence: number;
+  modelVersion: string;
+  modulation: string | null;
+  modulationConfidence: number | null;
+}
+
+export interface FrameDto {
+  id: string;
+  sensorCode: string;
+  frameStart: string;
+  durationMs: number;
+  fStartHz: number;
+  fEndHz: number;
+  bucket: string;
+  objectKey: string;
+}
+
+export interface AlertTransitionDto {
+  id: string;
+  fromStatus: string;
+  toStatus: string;
+  actor: string;
+  note: string;
+  at: string;
+}
+
+export interface AlertDto {
+  id: string;
+  ruleName: string;
+  sourceEventId: string;
+  sensorId: string;
+  anomalyId: string;
+  severity: string;
+  status: string;
+  title: string;
+  fLowHz: number;
+  fHighHz: number;
+  score: number;
+  createdAt: string;
+  transitions: AlertTransitionDto[];
+}

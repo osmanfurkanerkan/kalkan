@@ -1,0 +1,14 @@
+.git
+.env
+**/target
+**/node_modules
+**/.next
+services/alert-svc/**/bin
+services/alert-svc/**/obj
+**/__pycache__
+**/.pytest_cache
+**/generated
+ml/datasets/generated
+ml/artifacts
+tmp
+docs/KALKAN_Proje_ve_Mulakat_Ozeti.docx

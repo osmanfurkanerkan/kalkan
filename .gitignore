@@ -50,6 +50,7 @@ services/*/generated/
 
 # C# / .NET
 **/bin/
+!**/src/bin/
 **/obj/
 *.user
 *.suo

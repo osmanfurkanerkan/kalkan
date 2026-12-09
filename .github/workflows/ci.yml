@@ -287,3 +287,21 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
+
+  rust-services-test:
+    name: Rust Servisleri (dsp-svc-rs & sensor-ingest-rs cargo test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Sistem bağımlılıklarını kur (cmake + make + protoc)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake make g++ pkg-config protobuf-compiler
+
+      - name: dsp-svc-rs birim testleri
+        working-directory: services/dsp-svc-rs
+        run: cargo test
+
+      - name: sensor-ingest-rs birim testleri
+        working-directory: services/sensor-ingest-rs
+        run: cargo test

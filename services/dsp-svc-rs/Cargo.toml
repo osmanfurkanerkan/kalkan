@@ -1,0 +1,27 @@
+[package]
+name = "dsp-svc-rs"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.7"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+hex = "0.4"
+hmac = "0.12"
+png = "0.17"
+prost = "0.13"
+prost-types = "0.13"
+rdkafka = { version = "0.36", features = ["tokio", "cmake-build"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rustfft = "6.2"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
+uuid = { version = "1", features = ["v4"] }
+
+[build-dependencies]
+prost-build = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1701,7 +1701,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | B. Doğrudan Sionna RT | En gerçekçi; GPU ister, öğrenme eğrisi dik |
 | C. ITM (Longley-Rice) modeli | Arazi tabanlı klasik model, GPU gerektirmez |
 
-**Önerim:** A. İkinci adımda C'yi de değerlendir.
+**Karar: A — Kademeli Fizik Modeli (FSPL + Log-Distance + DEM Knife-Edge + Jammer SINR) (ADR-009).** İleride aynı API sözleşmesinin arkasına Sionna RT veya ITM takılabilir.
 
 ### D-06: Ağ simülasyonu
 

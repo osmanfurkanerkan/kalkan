@@ -60,3 +60,26 @@ export interface AlertDto {
   createdAt: string;
   transitions: AlertTransitionDto[];
 }
+
+export interface UnitPositionDto {
+  scenarioId: string;
+  unitId: string;
+  callsign: string;
+  unitType: string;
+  lat: number;
+  lon: number;
+  altitudeM: number;
+  speedMps: number;
+  recordedAt: string;
+}
+
+export interface RelaySiteDto {
+  id: string;
+  terrainAreaId: string;
+  name: string;
+  lat: number;
+  lon: number;
+  elevationM: number;
+  maxMastHeightM: number;
+  accessible: boolean;
+}

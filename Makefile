@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e build-propagation test-propagation build-optimizer test-optimizer faz9-bench
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -291,3 +291,26 @@ faz8-e2e: build-telemetry build-scenario build-unit-sim ## Faz 8 Modül B canlı
 	$(DOCKER) rm -f kalkan-telemetry-gateway kalkan-scenario-svc >/dev/null 2>&1 || true
 	$(DOCKER) run -d --name kalkan-telemetry-gateway --network kalkan-net -p 8084:8084 -e REDIS_ADDR=redis:6379 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-telemetry-gateway:dev
 	$(DOCKER) run -d --name kalkan-scenario-svc --network kalkan-net -p 8085:8085 -e POSTGRES_HOST=postgres -e REDIS_HOST=redis -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-scenario-svc:dev
+
+build-propagation: ## propagation-svc (Python 3.12 — FSPL + DEM Knife-Edge + Jammer SINR) Docker imajını derler
+	$(DOCKER) build -t kalkan-propagation-svc:dev -f services/propagation-svc/Dockerfile .
+
+test-propagation: build-propagation ## propagation-svc pytest ve kapsama testlerini çalıştırır (NFR-15 >= %70)
+	$(DOCKER) run --rm \
+		-v "$(CURDIR)/services/propagation-svc/tests:/app/tests:ro" \
+		kalkan-propagation-svc:dev pytest --cov=propagation_svc --cov-fail-under=70
+
+build-optimizer: ## optimizer-svc (Python 3.12 — Random, Greedy, Genetik Algoritma) Docker imajını derler
+	$(DOCKER) build -t kalkan-optimizer-svc:dev -f services/optimizer-svc/Dockerfile .
+
+test-optimizer: build-optimizer ## optimizer-svc pytest ve kapsama testlerini çalıştırır (NFR-15 >= %70)
+	$(DOCKER) run --rm \
+		-v "$(CURDIR)/services/optimizer-svc/tests:/app/tests:ro" \
+		kalkan-optimizer-svc:dev pytest --cov=optimizer_svc --cov-fail-under=70
+
+faz9-bench: build-propagation build-optimizer ## Faz 9: propagation-svc + optimizer-svc ayağa kaldırıp 3 senaryo x 3 algoritma benchmark'ı koşar
+	$(DOCKER) rm -f kalkan-propagation-svc kalkan-optimizer-svc >/dev/null 2>&1 || true
+	$(DOCKER) run -d --name kalkan-propagation-svc --network kalkan-net -p 8006:8006 kalkan-propagation-svc:dev
+	$(DOCKER) run -d --name kalkan-optimizer-svc --network kalkan-net -p 8007:8007 -e PROPAGATION_SVC_URL=http://kalkan-propagation-svc:8006 kalkan-optimizer-svc:dev
+	sleep 3
+	$(DOCKER) run --rm --network kalkan-net kalkan-optimizer-svc:dev python -m optimizer_svc.benchmark --propagation-url http://kalkan-propagation-svc:8006 --optimizer-url http://kalkan-optimizer-svc:8007

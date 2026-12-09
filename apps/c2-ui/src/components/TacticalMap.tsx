@@ -2,14 +2,23 @@
 
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import type { AlertDto, SensorDto } from "@/lib/types";
+import type { AlertDto, RelaySiteDto, SensorDto, UnitPositionDto } from "@/lib/types";
 
 interface Props {
   sensors: SensorDto[];
   alerts: AlertDto[];
+  units?: UnitPositionDto[];
+  relaySites?: RelaySiteDto[];
   selectedSensor: string;
   onSelectSensor: (code: string) => void;
 }
+
+const UNIT_COLORS: Record<string, string> = {
+  command: "#facc15",
+  relay: "#22d3ee",
+  vehicle: "#60a5fa",
+  infantry: "#34d399",
+};
 
 // Varsayılan simülasyon sensörleri tek site noktasında birleşmişse haritada ayırt edilebilir ofset verir.
 const SENSOR_OFFSETS: Record<string, [number, number]> = {
@@ -18,7 +27,14 @@ const SENSOR_OFFSETS: Record<string, [number, number]> = {
   S3: [39.9040, 32.8980],
 };
 
-export default function TacticalMap({ sensors, alerts, selectedSensor, onSelectSensor }: Props) {
+export default function TacticalMap({
+  sensors,
+  alerts,
+  units = [],
+  relaySites = [],
+  selectedSensor,
+  onSelectSensor,
+}: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -99,7 +115,39 @@ export default function TacticalMap({ sensors, alerts, selectedSensor, onSelectS
       );
       marker.on("click", () => onSelectSensor(s.code));
     }
-  }, [sensors, alerts, selectedSensor, onSelectSensor]);
+
+    // [ÖĞREN] Faz 8 — Modül B aday röle tepeleri (PostGIS relay_candidate_site)
+    for (const site of relaySites) {
+      const m = L.circleMarker([site.lat, site.lon], {
+        radius: 6,
+        color: "#f59e0b",
+        fillColor: "#78350f",
+        fillOpacity: 0.75,
+        weight: 2,
+        dashArray: "3 3",
+      }).addTo(group);
+      m.bindTooltip(
+        `<b>⛰️ ${site.name}</b><br/>Rakım: ${Math.round(site.elevationM)} m · Direk: ${site.maxMastHeightM} m`,
+        { direction: "top" }
+      );
+    }
+
+    // [ÖĞREN] Faz 8 — Go telemetry-gateway + Redis GEO üzerinden gelen canlı 50 taktik birim
+    for (const u of units) {
+      const color = UNIT_COLORS[u.unitType] ?? "#94a3b8";
+      const m = L.circleMarker([u.lat, u.lon], {
+        radius: u.unitType === "command" ? 6 : u.unitType === "relay" ? 5 : 4,
+        color,
+        fillColor: color,
+        fillOpacity: 0.85,
+        weight: 1.5,
+      }).addTo(group);
+      m.bindTooltip(
+        `<b>${u.callsign}</b> (${u.unitType})<br/>Hız: ${u.speedMps.toFixed(1)} m/s · Rakım: ${Math.round(u.altitudeM)} m`,
+        { direction: "top" }
+      );
+    }
+  }, [sensors, alerts, units, relaySites, selectedSensor, onSelectSensor]);
 
   return (
     <div

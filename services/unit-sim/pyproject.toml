@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kalkan-unit-sim"
+version = "0.1.0"
+description = "KALKAN 50 hareketli taktik birim telemetri simülatörü"
+requires-python = ">=3.12"
+dependencies = [
+    "requests==2.32.3",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

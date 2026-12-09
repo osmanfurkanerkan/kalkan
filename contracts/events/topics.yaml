@@ -75,5 +75,16 @@ topics:
       - c2-ui
     description: "Outbox deseniyle yayınlanan komuta-kontrol alarm olayı"
 
+  # --- Modül B: RÖLE-İKİZ ---
+  - name: units.positions.v1
+    partitions: 3
+    retention_ms: 86400000         # 1 gün
+    key: scenario_id
+    payload_proto: kalkan.telemetry.v1.UnitPositionReported
+    producer: telemetry-gateway
+    consumers:
+      - scenario-svc
+    description: "Go telemetry-gateway tarafından doğrulanmış hareketli birim GPS konum akışı"
+
   # --- Ortak DLQ Politikası ---
   # İşlenemeyen (kalıcı hatalı) mesajlar `<topic>.dlq` kanalına 14 gün saklamayla taşınır.

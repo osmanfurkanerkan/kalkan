@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package kalkan.telemetry.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Go telemetry-gateway tarafından doğrulanıp Redis GEO'ya yazılan birim konum güncellemesi.
+// Topic: units.positions.v1  |  Key: scenario_id
+message UnitPositionReported {
+  string scenario_id = 1;
+  string unit_id = 2;
+  string callsign = 3;
+  string unit_type = 4;
+  double lat = 5;
+  double lon = 6;
+  double altitude_m = 7;
+  double speed_mps = 8;
+  google.protobuf.Timestamp recorded_at = 9;
+}

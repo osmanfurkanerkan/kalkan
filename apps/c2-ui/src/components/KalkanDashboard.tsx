@@ -3,12 +3,15 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import * as signalR from "@microsoft/signalr";
-import type { AlertDto, DetectionDto, FrameDto, SensorDto } from "@/lib/types";
+import type { AlertDto, DetectionDto, FrameDto, RelaySiteDto, SensorDto, UnitPositionDto } from "@/lib/types";
 
 const TacticalMap = dynamic(() => import("@/components/TacticalMap"), { ssr: false });
 
 const SPECTRUM_API = process.env.NEXT_PUBLIC_SPECTRUM_API_URL || "http://localhost:8082";
 const ALERT_API = process.env.NEXT_PUBLIC_ALERT_API_URL || "http://localhost:8083";
+const TELEMETRY_API = process.env.NEXT_PUBLIC_TELEMETRY_API_URL || "http://localhost:8084";
+const SCENARIO_API = process.env.NEXT_PUBLIC_SCENARIO_API_URL || "http://localhost:8085";
+const DEFAULT_SCENARIO_ID = "10000000-0000-0000-0000-000000000001";
 
 export default function KalkanDashboard() {
   const [sensors, setSensors] = useState<SensorDto[]>([]);
@@ -17,6 +20,8 @@ export default function KalkanDashboard() {
   const [frames, setFrames] = useState<FrameDto[]>([]);
   const [selectedFrameIdx, setSelectedFrameIdx] = useState<number>(0);
   const [detections, setDetections] = useState<DetectionDto[]>([]);
+  const [units, setUnits] = useState<UnitPositionDto[]>([]);
+  const [relaySites, setRelaySites] = useState<RelaySiteDto[]>([]);
   const [hubStatus, setHubStatus] = useState<"connected" | "reconnecting" | "offline">("offline");
   const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
 
@@ -47,6 +52,41 @@ export default function KalkanDashboard() {
   useEffect(() => {
     loadSnapshot(selectedSensor);
   }, [selectedSensor, loadSnapshot]);
+
+  // [ÖĞREN] Faz 8: Modül B canlı 50 birim konumlarını Go telemetry-gateway (Redis GEO) üzerinden
+  // 2 saniyede bir çeker; Modül B kapalıysa MVP-1 akışını bozmaz.
+  useEffect(() => {
+    let active = true;
+    const pollTelemetry = async () => {
+      try {
+        const res = await fetch(`${TELEMETRY_API}/api/telemetry/units?scenarioId=${DEFAULT_SCENARIO_ID}`);
+        if (res.ok && active) {
+          const data: UnitPositionDto[] = await res.json();
+          if (Array.isArray(data)) setUnits(data);
+        }
+      } catch {
+        // telemetry-gateway kapalıyken sessiz kal
+      }
+    };
+    const loadSites = async () => {
+      try {
+        const res = await fetch(`${SCENARIO_API}/api/scenarios/${DEFAULT_SCENARIO_ID}/sites`);
+        if (res.ok && active) {
+          const data: RelaySiteDto[] = await res.json();
+          if (Array.isArray(data)) setRelaySites(data);
+        }
+      } catch {
+        // scenario-svc kapalıyken sessiz kal
+      }
+    };
+    loadSites();
+    pollTelemetry();
+    const timer = setInterval(pollTelemetry, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   // [ÖĞREN] SignalR WebSocket bağlantısı: alert-svc yeni alarm veya durum değişikliği
   // yayınladığında tarayıcı sayfa yenilemeden anında güncellenir (NFR-02 < 10 sn).
@@ -106,9 +146,12 @@ export default function KalkanDashboard() {
       <header className="topbar">
         <div className="brand">
           <span>🛡️ KALKAN-SPEKTRUM C2</span>
-          <span className="badge badge-info">MVP-1 · Modül A</span>
+          <span className="badge badge-info">MVP-1 + Modül B</span>
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+          <span className={`badge ${units.length > 0 ? "badge-ok" : "badge-info"}`}>
+            🚚 Canlı Birim: {units.length}
+          </span>
           <span className={`badge ${hubStatus === "connected" ? "badge-ok" : "badge-warn"}`}>
             ● SignalR: {hubStatus === "connected" ? "CANLI BAĞLI" : hubStatus === "reconnecting" ? "YENİDEN BAĞLANIYOR" : "ÇEVRİMDIŞI"}
           </span>
@@ -142,6 +185,8 @@ export default function KalkanDashboard() {
             <TacticalMap
               sensors={sensors}
               alerts={alerts}
+              units={units}
+              relaySites={relaySites}
               selectedSensor={selectedSensor}
               onSelectSensor={setSelectedSensor}
             />

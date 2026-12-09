@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -255,3 +255,39 @@ faz7-rust-e2e: build-sensor-ingest-rs build-dsp-rs build-signal-sim build-detect
 	$(DOCKER) run -d --name kalkan-detector-svc --network kalkan-net -p 8003:8003 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e DETECTOR_MODEL_VERSION=yolo11n-v1 -e DETECTOR_MODEL_KEY=detector/yolo11n-v1/best.onnx -e CLASSIFIER_GRPC_TARGET=kalkan-classifier-svc:50052 kalkan-detector-svc:dev
 	$(DOCKER) run -d --name kalkan-dsp-svc --network kalkan-net -p 8002:8002 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-dsp-svc-rs:dev
 	$(DOCKER) run -d --name kalkan-sensor-ingest --network kalkan-net -p 50051:50051 -p 8001:8001 -e MINIO_ENDPOINT=http://minio:9000 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e INGEST_BLOCK_SAMPLES=65536 kalkan-sensor-ingest-rs:dev
+
+build-telemetry: ## telemetry-gateway (Go 1.23 goroutine + Redis GEO + Kafka) Docker imajını derler
+	$(DOCKER) build -t kalkan-telemetry-gateway:dev -f services/telemetry-gateway/Dockerfile .
+
+test-telemetry: ## telemetry-gateway Go birim testlerini çalıştırır
+	$(DOCKER) run --rm \
+		-v "$(CURDIR)/services/telemetry-gateway:/workspace" \
+		-v kalkan_go_cache:/go/pkg/mod \
+		-w /workspace \
+		golang:1.23-alpine \
+		go test -v ./...
+
+build-scenario: ## scenario-svc (Java 21 + PostGIS + TimescaleDB + Redis Cache-Aside) Docker imajını derler
+	$(DOCKER) build -t kalkan-scenario-svc:dev -f services/scenario-svc/Dockerfile .
+
+test-scenario: ## scenario-svc JUnit 5 testlerini Gradle container içinde çalıştırır
+	$(DOCKER) run --rm \
+		-v "$(CURDIR):/workspace" \
+		-v kalkan_gradle_cache:/home/gradle/.gradle \
+		-w /workspace/services/scenario-svc \
+		gradle:8.11-jdk21 \
+		gradle --no-daemon test
+
+build-unit-sim: ## unit-sim (Python 3.12 — 50 hareketli taktik birim) Docker imajını derler
+	$(DOCKER) build -t kalkan-unit-sim:dev -f services/unit-sim/Dockerfile .
+
+test-unit-sim: build-unit-sim ## unit-sim pytest testlerini çalıştırır (NFR-15 >= %70)
+	$(DOCKER) run --rm --entrypoint pytest \
+		-v "$(CURDIR)/services/unit-sim/tests:/app/tests:ro" \
+		kalkan-unit-sim:dev --cov=unit_sim --cov-fail-under=70
+
+faz8-e2e: build-telemetry build-scenario build-unit-sim ## Faz 8 Modül B canlı 50 birim E2E (Go telemetry-gateway + Java scenario-svc + unit-sim)
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic units.positions.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) rm -f kalkan-telemetry-gateway kalkan-scenario-svc >/dev/null 2>&1 || true
+	$(DOCKER) run -d --name kalkan-telemetry-gateway --network kalkan-net -p 8084:8084 -e REDIS_ADDR=redis:6379 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-telemetry-gateway:dev
+	$(DOCKER) run -d --name kalkan-scenario-svc --network kalkan-net -p 8085:8085 -e POSTGRES_HOST=postgres -e REDIS_HOST=redis -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-scenario-svc:dev

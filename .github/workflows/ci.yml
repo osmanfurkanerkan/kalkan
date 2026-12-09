@@ -305,3 +305,63 @@ jobs:
       - name: sensor-ingest-rs birim testleri
         working-directory: services/sensor-ingest-rs
         run: cargo test
+
+  telemetry-gateway-test:
+    name: telemetry-gateway (Go 1.23 Goroutine & Telemetri Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Go 1.23 kur
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache-dependency-path: services/telemetry-gateway/go.mod
+
+      - name: Go birim testleri
+        working-directory: services/telemetry-gateway
+        run: go test -v ./...
+
+  scenario-svc-test:
+    name: scenario-svc (Java 21 PostGIS & Cache-Aside Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Java 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Gradle 8.11 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: JUnit 5 testleri ve derleme
+        working-directory: services/scenario-svc
+        run: gradle --no-daemon test bootJar
+
+  unit-sim-test:
+    name: unit-sim (Python 3.12 50 Birim Simülatör Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/unit-sim/requirements.txt
+
+      - name: Bağımlılıkları kur
+        run: pip install -r services/unit-sim/requirements.txt
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/unit-sim
+        run: pytest --cov=unit_sim --cov-fail-under=70

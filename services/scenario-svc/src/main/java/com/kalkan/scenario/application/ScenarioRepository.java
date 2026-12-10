@@ -1,6 +1,8 @@
 package com.kalkan.scenario.application;
 
+import com.kalkan.scenario.api.dto.ScenarioDtos.CreatePlanRequest;
 import com.kalkan.scenario.api.dto.ScenarioDtos.JammingZoneDto;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.RelaySiteDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.ScenarioDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.UnitPositionDto;
@@ -51,4 +53,14 @@ public interface ScenarioRepository {
     void clearJammingZone(UUID sourceEventId, Instant clearedAt);
 
     List<JammingZoneDto> findActiveJammingZones(UUID scenarioId);
+
+    PlanDto createProposedPlan(UUID scenarioId, CreatePlanRequest req);
+
+    List<PlanDto> findPlansByScenario(UUID scenarioId);
+
+    Optional<PlanDto> findPlanById(UUID planId);
+
+    Optional<PlanDto> approvePlan(UUID planId, String actor, byte[] outboxPayload);
+
+    Optional<PlanDto> rejectPlan(UUID planId, String actor);
 }

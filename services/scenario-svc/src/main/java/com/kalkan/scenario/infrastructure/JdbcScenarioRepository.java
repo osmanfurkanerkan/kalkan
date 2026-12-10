@@ -1,6 +1,10 @@
 package com.kalkan.scenario.infrastructure;
 
+import com.kalkan.scenario.api.dto.ScenarioDtos.CreatePlanRequest;
 import com.kalkan.scenario.api.dto.ScenarioDtos.JammingZoneDto;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanDto;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanKpiDto;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanPlacementDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.RelaySiteDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.ScenarioDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.UnitPositionDto;
@@ -288,6 +292,147 @@ public class JdbcScenarioRepository implements ScenarioRepository {
                     rs.getTimestamp("detected_at").toInstant(),
                     cleared == null ? null : cleared.toInstant());
         }, scenarioId);
+    }
+
+    @Override
+    public PlanDto createProposedPlan(UUID scenarioId, CreatePlanRequest req) {
+        UUID planId = UUID.randomUUID();
+        String trigger = req.triggerType() == null || req.triggerType().isBlank() ? "jamming" : req.triggerType();
+        String algo = req.algorithm() == null || req.algorithm().isBlank() ? "ga" : req.algorithm();
+
+        jdbc.update(
+                "INSERT INTO plan (id, scenario_id, saga_id, trigger_type, algorithm, status) "
+                        + "VALUES (?, ?, ?, ?, ?, 'proposed')",
+                planId,
+                scenarioId,
+                req.sagaId(),
+                trigger,
+                algo);
+
+        if (req.selectedSiteIds() != null) {
+            for (UUID siteId : req.selectedSiteIds()) {
+                jdbc.update(
+                        "INSERT INTO plan_relay_placement (plan_id, site_id, antenna_height_m) VALUES (?, ?, 15.0)",
+                        planId,
+                        siteId);
+            }
+        }
+
+        jdbc.update(
+                "INSERT INTO plan_kpi (plan_id, connected_ratio, avg_latency_ms, packet_loss_pct, relay_count, score) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
+                planId,
+                req.connectedRatio(),
+                req.avgLatencyMs(),
+                req.packetLossPct(),
+                req.relayCount(),
+                req.score());
+
+        return findPlanById(planId).orElseThrow();
+    }
+
+    @Override
+    public List<PlanDto> findPlansByScenario(UUID scenarioId) {
+        List<UUID> ids = jdbc.query(
+                "SELECT id FROM plan WHERE scenario_id = ? ORDER BY created_at DESC LIMIT 20",
+                (rs, rowNum) -> rs.getObject("id", UUID.class),
+                scenarioId);
+        return ids.stream().map(this::findPlanById).flatMap(Optional::stream).toList();
+    }
+
+    @Override
+    public Optional<PlanDto> findPlanById(UUID planId) {
+        List<PlanDto> rows = jdbc.query(
+                """
+                SELECT p.id, p.scenario_id, p.saga_id, p.trigger_type, p.algorithm,
+                       p.status, p.created_at, p.approved_by,
+                       k.connected_ratio, k.avg_latency_ms, k.packet_loss_pct, k.relay_count, k.score
+                FROM plan p
+                LEFT JOIN plan_kpi k ON k.plan_id = p.id
+                WHERE p.id = ?
+                """,
+                (rs, rowNum) -> {
+                    PlanKpiDto kpi = rs.getObject("score") == null
+                            ? null
+                            : new PlanKpiDto(
+                                    rs.getDouble("connected_ratio"),
+                                    rs.getDouble("avg_latency_ms"),
+                                    rs.getDouble("packet_loss_pct"),
+                                    rs.getInt("relay_count"),
+                                    rs.getDouble("score"));
+                    return new PlanDto(
+                            rs.getObject("id", UUID.class),
+                            rs.getObject("scenario_id", UUID.class),
+                            rs.getObject("saga_id", UUID.class),
+                            rs.getString("trigger_type"),
+                            rs.getString("algorithm"),
+                            rs.getString("status"),
+                            rs.getTimestamp("created_at").toInstant(),
+                            rs.getString("approved_by"),
+                            findPlacementsForPlan(planId),
+                            kpi);
+                },
+                planId);
+        return rows.stream().findFirst();
+    }
+
+    private List<PlanPlacementDto> findPlacementsForPlan(UUID planId) {
+        return jdbc.query(
+                """
+                SELECT pr.site_id, s.name AS site_name, ST_Y(s.location) AS lat, ST_X(s.location) AS lon,
+                       s.elevation_m, pr.antenna_height_m
+                FROM plan_relay_placement pr
+                JOIN relay_candidate_site s ON s.id = pr.site_id
+                WHERE pr.plan_id = ?
+                ORDER BY s.elevation_m DESC
+                """,
+                (rs, rowNum) -> new PlanPlacementDto(
+                        rs.getObject("site_id", UUID.class),
+                        rs.getString("site_name"),
+                        rs.getDouble("lat"),
+                        rs.getDouble("lon"),
+                        rs.getDouble("elevation_m"),
+                        rs.getDouble("antenna_height_m")),
+                planId);
+    }
+
+    @Override
+    public Optional<PlanDto> approvePlan(UUID planId, String actor, byte[] outboxPayload) {
+        Optional<PlanDto> existing = findPlanById(planId);
+        if (existing.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID scenarioId = existing.get().scenarioId();
+
+        // [ÖĞREN] Human-in-the-loop onay: önce aynı senaryodaki eski onaylı plan 'superseded' olur,
+        //         ardından yeni plan 'approved' olur ve aynı ACID işlemde outbox kaydı yazılır!
+        jdbc.update(
+                "UPDATE plan SET status = 'superseded' WHERE scenario_id = ? AND status = 'approved' AND id <> ?",
+                scenarioId,
+                planId);
+        jdbc.update(
+                "UPDATE plan SET status = 'approved', approved_by = ? WHERE id = ?",
+                actor,
+                planId);
+        jdbc.update(
+                "INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload, published_at) "
+                        + "VALUES ('plan', ?, 'planning.plan.approved.v1', ?, now())",
+                planId,
+                outboxPayload);
+
+        return findPlanById(planId);
+    }
+
+    @Override
+    public Optional<PlanDto> rejectPlan(UUID planId, String actor) {
+        int updated = jdbc.update(
+                "UPDATE plan SET status = 'rejected', approved_by = ? WHERE id = ? AND status = 'proposed'",
+                actor,
+                planId);
+        if (updated == 0) {
+            return findPlanById(planId);
+        }
+        return findPlanById(planId);
     }
 
     private static ScenarioDto mapScenario(ResultSet rs, int rowNum) throws SQLException {

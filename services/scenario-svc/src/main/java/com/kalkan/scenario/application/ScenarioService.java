@@ -3,7 +3,9 @@ package com.kalkan.scenario.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Timestamp;
+import com.kalkan.scenario.api.dto.ScenarioDtos.CreatePlanRequest;
 import com.kalkan.scenario.api.dto.ScenarioDtos.JammingZoneDto;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.RelaySiteDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.ScenarioDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.UnitPositionDto;
@@ -18,6 +20,7 @@ import java.util.UUID;
 import kalkan.common.v1.Envelope.EventEnvelope;
 import kalkan.ew.v1.Jamming.JammingCleared;
 import kalkan.ew.v1.Jamming.JammingDetected;
+import kalkan.planning.v1.Planning.PlanApproved;
 import kalkan.telemetry.v1.Telemetry.UnitPositionReported;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -150,6 +153,55 @@ public class ScenarioService {
 
     public List<JammingZoneDto> listActiveJammingZones(UUID scenarioId) {
         return repository.findActiveJammingZones(scenarioId);
+    }
+
+    @Transactional
+    public PlanDto createProposedPlan(UUID scenarioId, CreatePlanRequest req) {
+        return repository.createProposedPlan(scenarioId, req);
+    }
+
+    public List<PlanDto> listPlans(UUID scenarioId) {
+        return repository.findPlansByScenario(scenarioId);
+    }
+
+    /**
+     * [ÖĞREN] Operatör (human-in-the-loop) onay akışı: PlanApproved Protobuf zarfını
+     *         üretip aynı veritabanı işleminde outbox tablosuna yazar.
+     */
+    @Transactional
+    public Optional<PlanDto> approvePlan(UUID planId, String actor) {
+        Optional<PlanDto> existing = repository.findPlanById(planId);
+        if (existing.isEmpty()) {
+            return Optional.empty();
+        }
+        String cleanActor = (actor == null || actor.isBlank()) ? "osman-operator" : actor;
+        Instant now = Instant.now();
+        Timestamp ts = Timestamp.newBuilder()
+                .setSeconds(now.getEpochSecond())
+                .setNanos(now.getNano())
+                .build();
+        PlanApproved approvedMsg = PlanApproved.newBuilder()
+                .setPlanId(planId.toString())
+                .setScenarioId(existing.get().scenarioId().toString())
+                .setApprovedBy(cleanActor)
+                .setApprovedAt(ts)
+                .build();
+        EventEnvelope env = EventEnvelope.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setEventType("planning.plan.approved.v1")
+                .setSchemaVersion(1)
+                .setOccurredAt(ts)
+                .setProducer("scenario-svc")
+                .setCorrelationId(planId.toString())
+                .setPayload(approvedMsg.toByteString())
+                .build();
+        return repository.approvePlan(planId, cleanActor, env.toByteArray());
+    }
+
+    @Transactional
+    public Optional<PlanDto> rejectPlan(UUID planId, String actor) {
+        String cleanActor = (actor == null || actor.isBlank()) ? "osman-operator" : actor;
+        return repository.rejectPlan(planId, cleanActor);
     }
 
     /**

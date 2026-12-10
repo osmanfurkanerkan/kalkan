@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import * as signalR from "@microsoft/signalr";
-import type { AlertDto, DetectionDto, FrameDto, RelaySiteDto, SensorDto, UnitPositionDto } from "@/lib/types";
+import type { AlertDto, DetectionDto, FrameDto, PlanDto, RelaySiteDto, SensorDto, UnitPositionDto } from "@/lib/types";
 
 const TacticalMap = dynamic(() => import("@/components/TacticalMap"), { ssr: false });
 
@@ -11,6 +11,7 @@ const SPECTRUM_API = process.env.NEXT_PUBLIC_SPECTRUM_API_URL || "http://localho
 const ALERT_API = process.env.NEXT_PUBLIC_ALERT_API_URL || "http://localhost:8083";
 const TELEMETRY_API = process.env.NEXT_PUBLIC_TELEMETRY_API_URL || "http://localhost:8084";
 const SCENARIO_API = process.env.NEXT_PUBLIC_SCENARIO_API_URL || "http://localhost:8085";
+const ORCHESTRATOR_API = process.env.NEXT_PUBLIC_ORCHESTRATOR_API_URL || "http://localhost:8086";
 const DEFAULT_SCENARIO_ID = "10000000-0000-0000-0000-000000000001";
 
 export default function KalkanDashboard() {
@@ -22,6 +23,9 @@ export default function KalkanDashboard() {
   const [detections, setDetections] = useState<DetectionDto[]>([]);
   const [units, setUnits] = useState<UnitPositionDto[]>([]);
   const [relaySites, setRelaySites] = useState<RelaySiteDto[]>([]);
+  const [plans, setPlans] = useState<PlanDto[]>([]);
+  const [replanning, setReplanning] = useState<boolean>(false);
+  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [hubStatus, setHubStatus] = useState<"connected" | "reconnecting" | "offline">("offline");
   const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
 
@@ -70,10 +74,17 @@ export default function KalkanDashboard() {
     };
     const loadSites = async () => {
       try {
-        const res = await fetch(`${SCENARIO_API}/api/scenarios/${DEFAULT_SCENARIO_ID}/sites`);
-        if (res.ok && active) {
-          const data: RelaySiteDto[] = await res.json();
+        const [sitesRes, plansRes] = await Promise.all([
+          fetch(`${SCENARIO_API}/api/scenarios/${DEFAULT_SCENARIO_ID}/sites`),
+          fetch(`${SCENARIO_API}/api/scenarios/${DEFAULT_SCENARIO_ID}/plans`),
+        ]);
+        if (sitesRes.ok && active) {
+          const data: RelaySiteDto[] = await sitesRes.json();
           if (Array.isArray(data)) setRelaySites(data);
+        }
+        if (plansRes.ok && active) {
+          const pData: PlanDto[] = await plansRes.json();
+          if (Array.isArray(pData)) setPlans(pData);
         }
       } catch {
         // scenario-svc kapalıyken sessiz kal
@@ -138,7 +149,53 @@ export default function KalkanDashboard() {
     }
   };
 
+  const refreshPlans = async () => {
+    try {
+      const res = await fetch(`${SCENARIO_API}/api/scenarios/${DEFAULT_SCENARIO_ID}/plans`);
+      if (res.ok) setPlans(await res.json());
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTriggerReplan = async () => {
+    setReplanning(true);
+    try {
+      await fetch(`${ORCHESTRATOR_API}/api/orchestrator/replan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scenarioId: DEFAULT_SCENARIO_ID,
+          triggerType: "manual",
+          algorithm: "ga",
+          maxRelays: 3,
+        }),
+      });
+      await refreshPlans();
+    } finally {
+      setReplanning(false);
+    }
+  };
+
+  const handlePlanDecision = async (planId: string, action: "approve" | "reject") => {
+    setBusyPlanId(planId);
+    try {
+      const res = await fetch(`${SCENARIO_API}/api/plans/${planId}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: "osman-operator" }),
+      });
+      if (res.ok) {
+        await refreshPlans();
+      }
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
+
   const activeAlerts = alerts.filter((a) => a.status !== "resolved");
+  const activePlan = plans.find((p) => p.status === "approved") ?? null;
+  const proposedPlan = plans.find((p) => p.status === "proposed") ?? null;
   const currentFrame = frames[selectedFrameIdx];
 
   return (
@@ -146,7 +203,7 @@ export default function KalkanDashboard() {
       <header className="topbar">
         <div className="brand">
           <span>🛡️ KALKAN-SPEKTRUM C2</span>
-          <span className="badge badge-info">MVP-1 + Modül B</span>
+          <span className="badge badge-info">MVP-2 · Kapalı Döngü</span>
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <span className={`badge ${units.length > 0 ? "badge-ok" : "badge-info"}`}>
@@ -187,9 +244,80 @@ export default function KalkanDashboard() {
               alerts={alerts}
               units={units}
               relaySites={relaySites}
+              activePlan={activePlan}
+              proposedPlan={proposedPlan}
               selectedSensor={selectedSensor}
               onSelectSensor={setSelectedSensor}
             />
+          </div>
+
+          <div className="card">
+            <div className="card-title">
+              <span>🛰️ Röle Planlama ve İnsan Onayı (Saga · Human-in-the-Loop)</span>
+              <button className="btn btn-active" disabled={replanning} onClick={handleTriggerReplan}>
+                {replanning ? "⏳ Saga Çalışıyor..." : "🔄 Yeniden Planla (GA)"}
+              </button>
+            </div>
+            {plans.length === 0 ? (
+              <p style={{ color: "#94a3b8", fontSize: "0.84rem" }}>
+                Henüz röle planı yok. Jammer tetiklendiğinde veya &ldquo;Yeniden Planla&rdquo; butonuna bastığında Saga önerisi burada belirir.
+              </p>
+            ) : (
+              <div className="alert-list">
+                {plans.slice(0, 5).map((pl) => (
+                  <div key={pl.id} className="alert-item">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                      <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                        <span
+                          className={`badge ${
+                            pl.status === "approved"
+                              ? "badge-ok"
+                              : pl.status === "proposed"
+                                ? "badge-warn"
+                                : "badge-info"
+                          }`}
+                        >
+                          {pl.status.toUpperCase()}
+                        </span>
+                        <span className="badge badge-info">{pl.algorithm.toUpperCase()}</span>
+                        <span className="mono" style={{ fontSize: "0.73rem", color: "#94a3b8" }}>
+                          Tetik: {pl.triggerType}
+                        </span>
+                      </div>
+                      <span className="mono" style={{ fontSize: "0.72rem", color: "#94a3b8" }}>
+                        {new Date(pl.createdAt).toLocaleTimeString("tr-TR")}
+                      </span>
+                    </div>
+                    <div className="mono" style={{ fontSize: "0.76rem", marginTop: "4px" }}>
+                      Tepeler: {pl.placements.map((x) => x.siteName).join(" · ") || "—"}
+                    </div>
+                    {pl.kpi && (
+                      <div className="mono" style={{ fontSize: "0.74rem", color: "#cbd5e1", marginTop: "4px" }}>
+                        Bağlı: {(pl.kpi.connectedRatio * 100).toFixed(1)}% · Gecikme: {pl.kpi.avgLatencyMs.toFixed(1)} ms · Kayıp: {pl.kpi.packetLossPct.toFixed(1)}% · Röle: {pl.kpi.relayCount} · Skor: {pl.kpi.score.toFixed(1)}
+                      </div>
+                    )}
+                    {pl.status === "proposed" && (
+                      <div style={{ display: "flex", gap: "8px", marginTop: "6px" }}>
+                        <button
+                          className="btn btn-ok"
+                          disabled={busyPlanId === pl.id}
+                          onClick={() => handlePlanDecision(pl.id, "approve")}
+                        >
+                          ✓ Planı Onayla (APPROVE)
+                        </button>
+                        <button
+                          className="btn btn-warn"
+                          disabled={busyPlanId === pl.id}
+                          onClick={() => handlePlanDecision(pl.id, "reject")}
+                        >
+                          ✕ Reddet
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="card">

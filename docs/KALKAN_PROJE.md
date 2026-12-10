@@ -1712,7 +1712,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | C. Önce B, sonra A | Kademeli |
 | D. OMNeT++ | Alternatif simülatör |
 
-**Önerim:** C.
+**Karar: C — Önce Python + `networkx` (`netsim-svc`), ileride aynı HTTP sözleşmesiyle `ns-3` (ADR-010).**
 
 ### D-07: Nesne tespit modeli ve lisans
 

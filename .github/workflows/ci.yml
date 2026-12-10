@@ -407,3 +407,46 @@ jobs:
       - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
         working-directory: services/optimizer-svc
         run: pytest --cov=optimizer_svc --cov-fail-under=70
+
+  netsim-svc-test:
+    name: netsim-svc (Python 3.12 NetworkX Ağ Simülatörü Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/netsim-svc/requirements.txt
+
+      - name: Bağımlılıkları kur
+        run: pip install -r services/netsim-svc/requirements.txt
+
+      - name: Pytest ve kapsama kontrolü (NFR-15 >= %70)
+        working-directory: services/netsim-svc
+        run: pytest --cov=netsim_svc --cov-fail-under=70
+
+  mission-orchestrator-test:
+    name: mission-orchestrator (Java 21 Saga & Dağıtık Kilit Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Java 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Gradle 8.11 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: JUnit 5 testleri ve derleme
+        working-directory: services/mission-orchestrator
+        run: gradle --no-daemon test bootJar

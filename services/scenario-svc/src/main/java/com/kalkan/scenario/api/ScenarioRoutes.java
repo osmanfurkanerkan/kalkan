@@ -6,7 +6,9 @@ import static org.springframework.web.servlet.function.ServerResponse.notFound;
 import static org.springframework.web.servlet.function.ServerResponse.ok;
 import static org.springframework.web.servlet.function.ServerResponse.status;
 
+import com.kalkan.scenario.api.dto.ScenarioDtos.CreatePlanRequest;
 import com.kalkan.scenario.api.dto.ScenarioDtos.CreateScenarioRequest;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanDecisionRequest;
 import com.kalkan.scenario.api.dto.ScenarioDtos.UpdateScenarioRequest;
 import com.kalkan.scenario.application.OptimisticLockConflictException;
 import com.kalkan.scenario.application.ScenarioService;
@@ -52,6 +54,10 @@ public class ScenarioRoutes {
                 .GET("/api/scenarios/{id}/units/in-area", req -> handleSpatialQuery(req, svc))
                 .GET("/api/scenarios/{id}/sites", req -> ok().body(svc.listRelaySites(parseId(req))))
                 .GET("/api/scenarios/{id}/jamming-zones", req -> ok().body(svc.listActiveJammingZones(parseId(req))))
+                .GET("/api/scenarios/{id}/plans", req -> ok().body(svc.listPlans(parseId(req))))
+                .POST("/api/scenarios/{id}/plans", req -> handleCreatePlan(req, svc))
+                .POST("/api/plans/{id}/approve", req -> handlePlanDecision(req, svc, true))
+                .POST("/api/plans/{id}/reject", req -> handlePlanDecision(req, svc, false))
                 .build();
     }
 
@@ -99,6 +105,35 @@ public class ScenarioRoutes {
             return ok().body(svc.findUnitsInArea(id, lat, lon, radiusM));
         } catch (Exception ex) {
             return badRequest().body(Map.of("error", "Invalid spatial parameters: " + ex.getMessage()));
+        }
+    }
+
+    private ServerResponse handleCreatePlan(ServerRequest req, ScenarioService svc) {
+        try {
+            UUID scenarioId = parseId(req);
+            CreatePlanRequest body = req.body(CreatePlanRequest.class);
+            return status(HttpStatus.CREATED).body(svc.createProposedPlan(scenarioId, body));
+        } catch (Exception ex) {
+            return badRequest().body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    private ServerResponse handlePlanDecision(ServerRequest req, ScenarioService svc, boolean approve) {
+        try {
+            UUID planId = parseId(req);
+            String actor = "osman-operator";
+            try {
+                PlanDecisionRequest body = req.body(PlanDecisionRequest.class);
+                if (body != null && body.actor() != null && !body.actor().isBlank()) {
+                    actor = body.actor();
+                }
+            } catch (Exception ignored) {
+                // Boş gövde ile yapılan onay çağrılarında varsayılan aktör kullanılır
+            }
+            var result = approve ? svc.approvePlan(planId, actor) : svc.rejectPlan(planId, actor);
+            return result.map(dto -> ok().body(dto)).orElseGet(() -> notFound().build());
+        } catch (Exception ex) {
+            return badRequest().body(Map.of("error", ex.getMessage()));
         }
     }
 

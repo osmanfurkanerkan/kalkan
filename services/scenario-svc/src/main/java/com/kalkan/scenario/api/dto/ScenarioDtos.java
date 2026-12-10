@@ -1,6 +1,7 @@
 package com.kalkan.scenario.api.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -69,4 +70,44 @@ public final class ScenarioDtos {
             double severity,
             Instant detectedAt,
             Instant clearedAt) {}
+
+    public record CreatePlanRequest(
+            UUID sagaId,
+            String triggerType,
+            String algorithm,
+            List<UUID> selectedSiteIds,
+            double connectedRatio,
+            double avgLatencyMs,
+            double packetLossPct,
+            int relayCount,
+            double score) {}
+
+    public record PlanDecisionRequest(String actor) {}
+
+    public record PlanPlacementDto(
+            UUID siteId,
+            String siteName,
+            double lat,
+            double lon,
+            double elevationM,
+            double antennaHeightM) {}
+
+    public record PlanKpiDto(
+            double connectedRatio,
+            double avgLatencyMs,
+            double packetLossPct,
+            int relayCount,
+            double score) {}
+
+    public record PlanDto(
+            UUID id,
+            UUID scenarioId,
+            UUID sagaId,
+            String triggerType,
+            String algorithm,
+            String status,
+            Instant createdAt,
+            String approvedBy,
+            List<PlanPlacementDto> placements,
+            PlanKpiDto kpi) {}
 }

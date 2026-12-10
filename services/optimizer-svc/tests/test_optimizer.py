@@ -14,6 +14,8 @@ from optimizer_svc.algorithms import (
 )
 from optimizer_svc.app import app
 from optimizer_svc.benchmark import CANDIDATE_SITES, build_scenarios, run_benchmark
+from optimizer_svc.rl_env import RelayPlacementEnv
+from optimizer_svc.rl_ppo import optimize_ppo, train_ppo_policy
 
 
 def _tricky_greedy_trap_matrix() -> CoverageMatrix:
@@ -88,9 +90,32 @@ def test_fastapi_optimize_all_and_health() -> None:
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["bestAlgorithm"] == "ga"
-    assert len(body["comparison"]) == 3
+    assert body["bestAlgorithm"] in ("ga", "ppo")
+    assert len(body["comparison"]) == 4
     assert body["best"]["connectedRatio"] == 1.0
+
+
+def test_ppo_rl_env_training_and_inference(tmp_path) -> None:
+    mat = _tricky_greedy_trap_matrix()
+    env = RelayPlacementEnv(mat, max_relays=2)
+    feats, mask = env.reset()
+    assert feats.shape == (5, 9)
+    assert bool(mask[env.stop_action]) is False  # İlk adımda STOP kapalı
+
+    _, mask2, rew, done = env.step(1)
+    assert bool(mask2[env.stop_action]) is True
+    assert not done
+    assert rew > 0.0
+
+    weights_file = tmp_path / "ppo_test.npz"
+    policy, stats = train_ppo_policy(iterations=25, episodes_per_iter=12, seed=42, save_path=weights_file)
+    assert weights_file.exists()
+    assert stats["trainSeconds"] < 15.0
+
+    ppo_res = optimize_ppo(mat, max_relays=2, policy=policy)
+    assert ppo_res.algorithm == "ppo"
+    assert 1 <= ppo_res.relay_count <= 2
+    assert ppo_res.connected_units >= 5
 
 
 def test_benchmark_scenarios_and_runner_with_mock_http() -> None:
@@ -126,4 +151,4 @@ def test_benchmark_scenarios_and_runner_with_mock_http() -> None:
 
     with patch("optimizer_svc.benchmark.httpx.Client.post", side_effect=fake_post):
         rows = run_benchmark("http://prop", "http://opt", random_trials=2)
-    assert len(rows) == 9  # 3 senaryo x 3 algoritma
+    assert len(rows) == 16  # 4 senaryo x 4 algoritma

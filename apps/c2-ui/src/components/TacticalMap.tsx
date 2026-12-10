@@ -2,13 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import type { AlertDto, RelaySiteDto, SensorDto, UnitPositionDto } from "@/lib/types";
+import type { AlertDto, PlanDto, RelaySiteDto, SensorDto, UnitPositionDto } from "@/lib/types";
 
 interface Props {
   sensors: SensorDto[];
   alerts: AlertDto[];
   units?: UnitPositionDto[];
   relaySites?: RelaySiteDto[];
+  activePlan?: PlanDto | null;
+  proposedPlan?: PlanDto | null;
   selectedSensor: string;
   onSelectSensor: (code: string) => void;
 }
@@ -32,6 +34,8 @@ export default function TacticalMap({
   alerts,
   units = [],
   relaySites = [],
+  activePlan = null,
+  proposedPlan = null,
   selectedSensor,
   onSelectSensor,
 }: Props) {
@@ -147,7 +151,54 @@ export default function TacticalMap({
         { direction: "top" }
       );
     }
-  }, [sensors, alerts, units, relaySites, selectedSensor, onSelectSensor]);
+
+    // [ÖĞREN] Faz 10 — Aktif (Onaylı) röle planı: yeşil kapsama halkaları
+    if (activePlan) {
+      for (const p of activePlan.placements) {
+        L.circle([p.lat, p.lon], {
+          radius: 2600,
+          color: "#10b981",
+          fillColor: "#10b981",
+          fillOpacity: 0.10,
+          weight: 2,
+        }).addTo(group);
+        const rm = L.circleMarker([p.lat, p.lon], {
+          radius: 9,
+          color: "#34d399",
+          fillColor: "#059669",
+          fillOpacity: 0.9,
+          weight: 2.5,
+        }).addTo(group);
+        rm.bindTooltip(`<b>✅ AKTİF RÖLE: ${p.siteName}</b><br/>Rakım: ${Math.round(p.elevationM)} m`, {
+          direction: "top",
+        });
+      }
+    }
+
+    // [ÖĞREN] Faz 10 — Önerilen (Onay Bekleyen) röle planı: mor kesikli halkalar (eski vs yeni karşılaştırma)
+    if (proposedPlan) {
+      for (const p of proposedPlan.placements) {
+        L.circle([p.lat, p.lon], {
+          radius: 2600,
+          color: "#a855f7",
+          fillColor: "#a855f7",
+          fillOpacity: 0.12,
+          weight: 2,
+          dashArray: "6 5",
+        }).addTo(group);
+        const pm = L.circleMarker([p.lat, p.lon], {
+          radius: 10,
+          color: "#e9d5ff",
+          fillColor: "#9333ea",
+          fillOpacity: 0.9,
+          weight: 2.5,
+        }).addTo(group);
+        pm.bindTooltip(`<b>🟣 ÖNERİLEN RÖLE: ${p.siteName}</b><br/>Onay bekliyor (Human-in-the-Loop)`, {
+          direction: "top",
+        });
+      }
+    }
+  }, [sensors, alerts, units, relaySites, activePlan, proposedPlan, selectedSensor, onSelectSensor]);
 
   return (
     <div

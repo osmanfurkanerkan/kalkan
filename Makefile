@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e build-propagation test-propagation build-optimizer test-optimizer faz9-bench
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e build-propagation test-propagation build-optimizer test-optimizer faz9-bench build-netsim test-netsim build-orchestrator test-orchestrator faz10-mvp2
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -314,3 +314,35 @@ faz9-bench: build-propagation build-optimizer ## Faz 9: propagation-svc + optimi
 	$(DOCKER) run -d --name kalkan-optimizer-svc --network kalkan-net -p 8007:8007 -e PROPAGATION_SVC_URL=http://kalkan-propagation-svc:8006 kalkan-optimizer-svc:dev
 	sleep 3
 	$(DOCKER) run --rm --network kalkan-net kalkan-optimizer-svc:dev python -m optimizer_svc.benchmark --propagation-url http://kalkan-propagation-svc:8006 --optimizer-url http://kalkan-optimizer-svc:8007
+
+build-netsim: ## netsim-svc (Python 3.12 + NetworkX çok-sekmeli ağ simülatörü) Docker imajını derler
+	$(DOCKER) build -t kalkan-netsim-svc:dev -f services/netsim-svc/Dockerfile .
+
+test-netsim: build-netsim ## netsim-svc pytest ve kapsama testlerini çalıştırır (NFR-15 >= %70)
+	$(DOCKER) run --rm \
+		-v "$(CURDIR)/services/netsim-svc/tests:/app/tests:ro" \
+		kalkan-netsim-svc:dev pytest --cov=netsim_svc --cov-fail-under=70
+
+build-orchestrator: ## mission-orchestrator (Java 21 + Saga + Redis kilit) Docker imajını derler
+	$(DOCKER) build -t kalkan-mission-orchestrator:dev -f services/mission-orchestrator/Dockerfile .
+
+test-orchestrator: ## mission-orchestrator JUnit 5 Saga testlerini Gradle container içinde çalıştırır
+	$(DOCKER) run --rm \
+		-v "$(CURDIR):/workspace" \
+		-v kalkan_gradle_cache:/home/gradle/.gradle \
+		-w /workspace/services/mission-orchestrator \
+		gradle:8.11-jdk21 \
+		gradle --no-daemon test
+
+faz10-mvp2: build-telemetry build-scenario build-unit-sim build-propagation build-optimizer build-netsim build-orchestrator ## Faz 10 🎯 MVP-2 Kapalı Döngü: Tüm Modül B zincirini canlı ayağa kaldırır
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic units.positions.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic planning.plan.proposed.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic planning.plan.approved.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) exec kalkan-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic planning.plan.failed.v1 --partitions 3 --replication-factor 1
+	$(DOCKER) rm -f kalkan-mission-orchestrator kalkan-netsim-svc kalkan-optimizer-svc kalkan-propagation-svc kalkan-scenario-svc kalkan-telemetry-gateway >/dev/null 2>&1 || true
+	$(DOCKER) run -d --name kalkan-telemetry-gateway --network kalkan-net -p 8084:8084 -e REDIS_ADDR=redis:6379 -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-telemetry-gateway:dev
+	$(DOCKER) run -d --name kalkan-scenario-svc --network kalkan-net -p 8085:8085 -e POSTGRES_HOST=postgres -e REDIS_HOST=redis -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 kalkan-scenario-svc:dev
+	$(DOCKER) run -d --name kalkan-propagation-svc --network kalkan-net -p 8006:8006 kalkan-propagation-svc:dev
+	$(DOCKER) run -d --name kalkan-optimizer-svc --network kalkan-net -p 8007:8007 -e PROPAGATION_SVC_URL=http://kalkan-propagation-svc:8006 kalkan-optimizer-svc:dev
+	$(DOCKER) run -d --name kalkan-netsim-svc --network kalkan-net -p 8008:8008 kalkan-netsim-svc:dev
+	$(DOCKER) run -d --name kalkan-mission-orchestrator --network kalkan-net -p 8086:8086 -e POSTGRES_HOST=postgres -e REDIS_HOST=redis -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e SCENARIO_SVC_URL=http://kalkan-scenario-svc:8085 -e PROPAGATION_SVC_URL=http://kalkan-propagation-svc:8006 -e OPTIMIZER_SVC_URL=http://kalkan-optimizer-svc:8007 -e NETSIM_SVC_URL=http://kalkan-netsim-svc:8008 kalkan-mission-orchestrator:dev

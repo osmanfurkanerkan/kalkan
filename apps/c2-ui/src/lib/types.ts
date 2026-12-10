@@ -83,3 +83,33 @@ export interface RelaySiteDto {
   maxMastHeightM: number;
   accessible: boolean;
 }
+
+export interface PlanPlacementDto {
+  siteId: string;
+  siteName: string;
+  lat: number;
+  lon: number;
+  elevationM: number;
+  antennaHeightM: number;
+}
+
+export interface PlanKpiDto {
+  connectedRatio: number;
+  avgLatencyMs: number;
+  packetLossPct: number;
+  relayCount: number;
+  score: number;
+}
+
+export interface PlanDto {
+  id: string;
+  scenarioId: string;
+  sagaId: string | null;
+  triggerType: string;
+  algorithm: string;
+  status: string;
+  createdAt: string;
+  approvedBy: string | null;
+  placements: PlanPlacementDto[];
+  kpi: PlanKpiDto | null;
+}

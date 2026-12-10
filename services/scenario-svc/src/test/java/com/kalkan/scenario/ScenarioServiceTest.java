@@ -15,7 +15,10 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.google.protobuf.Timestamp;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanDto;
+import com.kalkan.scenario.api.dto.ScenarioDtos.PlanKpiDto;
 import com.kalkan.scenario.api.dto.ScenarioDtos.ScenarioDto;
+import java.util.List;
 import com.kalkan.scenario.application.OptimisticLockConflictException;
 import com.kalkan.scenario.application.ScenarioRepository;
 import com.kalkan.scenario.application.ScenarioService;
@@ -129,5 +132,23 @@ class ScenarioServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.findUnitsInArea(id, 95.0, 32.8, 1000.0));
         assertThrows(IllegalArgumentException.class, () -> service.findUnitsInArea(id, 39.9, 32.8, -50.0));
         verify(repo, times(0)).findUnitsInArea(any(), anyDouble(), anyDouble(), anyDouble());
+    }
+
+    @Test
+    void approvePlanBuildsProtobufOutboxEnvelope() {
+        UUID planId = UUID.randomUUID();
+        UUID scenarioId = ScenarioService.DEFAULT_SCENARIO_ID;
+        PlanKpiDto kpi = new PlanKpiDto(0.92, 18.5, 1.2, 3, 82.0);
+        PlanDto proposed = new PlanDto(planId, scenarioId, UUID.randomUUID(), "jamming", "ga", "proposed", Instant.now(), null, List.of(), kpi);
+        PlanDto approved = new PlanDto(planId, scenarioId, proposed.sagaId(), "jamming", "ga", "approved", Instant.now(), "osman", List.of(), kpi);
+
+        when(repo.findPlanById(planId)).thenReturn(Optional.of(proposed));
+        when(repo.approvePlan(eq(planId), eq("osman"), any(byte[].class))).thenReturn(Optional.of(approved));
+
+        Optional<PlanDto> res = service.approvePlan(planId, "osman");
+        assertTrue(res.isPresent());
+        assertEquals("approved", res.get().status());
+        assertEquals("osman", res.get().approvedBy());
+        verify(repo, times(1)).approvePlan(eq(planId), eq("osman"), any(byte[].class));
     }
 }

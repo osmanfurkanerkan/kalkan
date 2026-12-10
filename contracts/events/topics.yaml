@@ -86,5 +86,37 @@ topics:
       - scenario-svc
     description: "Go telemetry-gateway tarafından doğrulanmış hareketli birim GPS konum akışı"
 
+  - name: planning.plan.proposed.v1
+    partitions: 3
+    retention_ms: 2592000000       # 30 gün
+    key: scenario_id
+    payload_proto: kalkan.planning.v1.PlanProposed
+    producer: mission-orchestrator
+    consumers:
+      - scenario-svc
+      - alert-svc
+    description: "Saga tarafından üretilip operatör onayına sunulan yeni röle yerleşimi planı"
+
+  - name: planning.plan.approved.v1
+    partitions: 3
+    retention_ms: 2592000000       # 30 gün
+    key: scenario_id
+    payload_proto: kalkan.planning.v1.PlanApproved
+    producer: scenario-svc
+    consumers:
+      - mission-orchestrator
+      - c2-ui
+    description: "Operatörün (human-in-the-loop) onayladığı aktif röle planı"
+
+  - name: planning.plan.failed.v1
+    partitions: 3
+    retention_ms: 2592000000       # 30 gün
+    key: scenario_id
+    payload_proto: kalkan.planning.v1.PlanFailed
+    producer: mission-orchestrator
+    consumers:
+      - alert-svc
+    description: "Zaman aşımı veya alt servis hatası nedeniyle başarısız olan yeniden planlama Saga olayı"
+
   # --- Ortak DLQ Politikası ---
   # İşlenemeyen (kalıcı hatalı) mesajlar `<topic>.dlq` kanalına 14 gün saklamayla taşınır.

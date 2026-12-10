@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package kalkan.planning.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Saga tarafindan uretilen ve insan onayi bekleyen yeni role yerlesimi plani.
+// Topic: planning.plan.proposed.v1  |  Key: scenario_id
+message PlanProposed {
+  string plan_id = 1;
+  string saga_id = 2;
+  string scenario_id = 3;
+  string trigger_type = 4;
+  string algorithm = 5;
+  repeated string selected_site_ids = 6;
+  double connected_ratio = 7;
+  double avg_latency_ms = 8;
+  double packet_loss_pct = 9;
+  int32 relay_count = 10;
+  double score = 11;
+  google.protobuf.Timestamp proposed_at = 12;
+}
+
+// Operator (human-in-the-loop) plani onayladiginda yayinlanir.
+// Topic: planning.plan.approved.v1  |  Key: scenario_id
+message PlanApproved {
+  string plan_id = 1;
+  string scenario_id = 2;
+  string approved_by = 3;
+  google.protobuf.Timestamp approved_at = 4;
+}
+
+// Saga adimlarindan biri zaman asimina ugrar veya hata verirse yayinlanir.
+// Topic: planning.plan.failed.v1  |  Key: scenario_id
+message PlanFailed {
+  string saga_id = 1;
+  string scenario_id = 2;
+  string failed_step = 3;
+  string reason = 4;
+  google.protobuf.Timestamp failed_at = 5;
+}

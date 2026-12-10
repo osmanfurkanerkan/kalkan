@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kalkan-shared-config
+  labels:
+    {{- include "kalkan.labels" . | nindent 4 }}
+data:
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.global.kafkaBootstrapServers | quote }}
+  POSTGRES_HOST: {{ .Values.global.postgresHost | quote }}
+  REDIS_ADDR: {{ .Values.global.redisAddr | quote }}
+  MINIO_ENDPOINT: {{ .Values.global.minioEndpoint | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.global.otlpEndpoint | quote }}
+  SPECTRUM_SVC_URL: "http://spectrum-query-svc:8082"
+  ALERT_SVC_URL: "http://alert-svc:8083"
+  TELEMETRY_SVC_URL: "http://telemetry-gateway:8084"
+  SCENARIO_SVC_URL: "http://scenario-svc:8085"
+  PROPAGATION_SVC_URL: "http://propagation-svc:8006"
+  OPTIMIZER_SVC_URL: "http://optimizer-svc:8007"
+  NETSIM_SVC_URL: "http://netsim-svc:8008"
+  ORCHESTRATOR_SVC_URL: "http://mission-orchestrator:8086"

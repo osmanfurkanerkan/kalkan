@@ -450,3 +450,37 @@ jobs:
       - name: JUnit 5 testleri ve derleme
         working-directory: services/mission-orchestrator
         run: gradle --no-daemon test bootJar
+
+  api-gateway-test:
+    name: api-gateway (Go 1.23 JWT/RBAC & Rate Limit Testleri)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Go 1.23 kur
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache-dependency-path: services/api-gateway/go.mod
+
+      - name: Go birim testleri
+        working-directory: services/api-gateway
+        run: go test -v ./...
+
+  helm-chart-lint:
+    name: Kubernetes Helm Chart Doğrulama (helm lint & template)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Helm v3 kur
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.3"
+
+      - name: Helm lint ve manifest üretimi doğrulaması
+        run: |
+          helm lint deploy/helm/kalkan
+          helm template kalkan deploy/helm/kalkan > /dev/null

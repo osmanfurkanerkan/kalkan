@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: KALKAN
+    orgId: 1
+    folder: KALKAN
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

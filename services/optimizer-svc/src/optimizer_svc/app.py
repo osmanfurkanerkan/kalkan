@@ -18,6 +18,7 @@ from optimizer_svc.algorithms import (
     optimize_greedy,
     optimize_random,
 )
+from optimizer_svc.rl_ppo import optimize_ppo
 
 PROPAGATION_URL = os.getenv("PROPAGATION_SVC_URL", "http://localhost:8006")
 
@@ -43,7 +44,7 @@ class MatrixIn(BaseModel):
 
 
 class OptimizeRequest(BaseModel):
-    algorithm: Literal["random", "greedy", "ga", "all"] = "ga"
+    algorithm: Literal["random", "greedy", "ga", "ppo", "all"] = "ga"
     maxRelays: int = Field(default=3, ge=1, le=20)
     relayPenalty: float = Field(default=3.5, ge=0.0, le=30.0)
     seed: int = 42
@@ -111,7 +112,7 @@ def _fetch_matrix_from_propagation(req: OptimizeRequest) -> CoverageMatrix:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "optimizer-svc", "algorithms": "random,greedy,ga"}
+    return {"status": "ok", "service": "optimizer-svc", "algorithms": "random,greedy,ga,ppo"}
 
 
 @app.get("/metrics")
@@ -128,6 +129,8 @@ def optimize_endpoint(req: OptimizeRequest) -> dict[str, Any]:
             res = optimize_random(matrix, req.maxRelays, seed=req.seed, relay_penalty=req.relayPenalty)
         elif algo == "greedy":
             res = optimize_greedy(matrix, req.maxRelays, relay_penalty=req.relayPenalty)
+        elif algo == "ppo":
+            res = optimize_ppo(matrix, req.maxRelays, relay_penalty=req.relayPenalty)
         else:
             res = optimize_genetic(matrix, req.maxRelays, seed=req.seed, relay_penalty=req.relayPenalty)
         OPT_COUNTER.labels(algorithm=algo).inc()
@@ -135,7 +138,7 @@ def optimize_endpoint(req: OptimizeRequest) -> dict[str, Any]:
         return res
 
     if req.algorithm == "all":
-        results = [run_one("random"), run_one("greedy"), run_one("ga")]
+        results = [run_one("random"), run_one("greedy"), run_one("ga"), run_one("ppo")]
         best = max(results, key=lambda r: r.score)
         return {
             "bestAlgorithm": best.algorithm,

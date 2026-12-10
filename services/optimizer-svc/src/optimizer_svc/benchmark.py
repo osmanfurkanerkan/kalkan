@@ -147,7 +147,7 @@ def run_benchmark(propagation_url: str, optimizer_url: str, random_trials: int =
         }
         rows.append(rand_avg)
 
-        for algo in ("greedy", "ga"):
+        for algo in ("greedy", "ga", "ppo"):
             r = client.post(
                 f"{optimizer_url}/api/optimize",
                 json={
@@ -171,6 +171,43 @@ def run_benchmark(propagation_url: str, optimizer_url: str, random_trials: int =
                     "selectedSiteIds": body["selectedSiteIds"],
                 }
             )
+
+    # S4: Klasik Greedy Set Cover Tuzağı (18 birim, 8 tepe, K<=2 — Greedy yerel optimumda kalır!)
+    trap_conn = [[False] * 18 for _ in range(8)]
+    for u in range(10):
+        trap_conn[0][u] = True  # Tuzak tepe: tek başına en büyük (10/18) ama tamamlayıcısı yok
+    for u in list(range(0, 5)) + list(range(10, 14)):
+        trap_conn[1][u] = True  # Optimal ikili parça A (9/18)
+    for u in list(range(5, 10)) + list(range(14, 18)):
+        trap_conn[2][u] = True  # Optimal ikili parça B (9/18) -> S1+S2 = 18/18 (%100)!
+    for s_idx, cols in [(3, [0, 1, 2, 10]), (4, [5, 6, 7, 14]), (5, [2, 3, 8, 9]), (6, [11, 12, 15]), (7, [4, 13, 16])]:
+        for u in cols:
+            trap_conn[s_idx][u] = True
+    trap_matrix = {
+        "siteIds": [f"TRAP-S{i}" for i in range(8)],
+        "unitIds": [f"U-{u:02d}" for u in range(18)],
+        "sinrMatrixDb": [[20.0 if c else -12.0 for c in row] for row in trap_conn],
+        "connectedMatrix": trap_conn,
+    }
+    for algo in ("random", "greedy", "ga", "ppo"):
+        r = client.post(
+            f"{optimizer_url}/api/optimize",
+            json={"algorithm": algo, "maxRelays": 2, "seed": 42, "coverageMatrix": trap_matrix},
+        )
+        r.raise_for_status()
+        body = r.json()
+        rows.append(
+            {
+                "scenario": "S4: Set Cover Tuzagi (18 Birim, K<=2)",
+                "algorithm": algo,
+                "connectedRatio": body["connectedRatio"],
+                "relayCount": body["relayCount"],
+                "avgSinrDb": body["avgSinrDb"],
+                "score": body["score"],
+                "elapsedMs": body["elapsedMs"],
+                "selectedSiteIds": body["selectedSiteIds"],
+            }
+        )
 
     return rows
 

@@ -4,7 +4,8 @@ KALKAN Modül B (`RÖLE-İKİZ`) için `propagation-svc`'den alınan SINR/kapsam
 - **`random`:** En kötü taban çizgisi (rastgele seçim)
 - **`greedy`:** Açgözlü marjinal kazanç seçimi
 - **`ga`:** Genetik Algoritma (turnuva seçimi, çaprazlama, mutasyon, elitizm)
+- **`ppo`:** Pekiştirmeli Öğrenme — Saf NumPy PPO (Wide&Deep Actor-Critic + Adam, `6.5 KB` ağırlık)
 
 ## Uç Noktalar (`:8007`)
 - `GET /health`, `GET /metrics`
-- `POST /api/optimize` — Verilen senaryo için `random`, `greedy`, `ga` veya `all` (üçünü kıyasla)
+- `POST /api/optimize` — Verilen senaryo için `random`, `greedy`, `ga`, `ppo` veya `all` (dördünü kıyasla)

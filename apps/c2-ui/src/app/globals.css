@@ -159,3 +159,8 @@ th, td {
 
 th { color: var(--muted); font-weight: 600; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+/* [NEDEN] Ücretsiz OpenStreetMap döşemelerine yalnızca arka plan katmanında koyu taktik filtre uygular */
+.leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(94%);
+}

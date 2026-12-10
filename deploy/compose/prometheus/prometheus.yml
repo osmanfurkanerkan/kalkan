@@ -1,7 +1,5 @@
 # ==============================================================================
-# KALKAN — Prometheus Metrik Toplama Yapılandırması
-# [ÖĞREN] Prometheus "pull" (çekme) modeliyle çalışır: her 15 sn'de hedeflerin
-#         `/metrics` uç noktasından sayısal ölçümleri çeker.
+# KALKAN — Prometheus Metrik Toplama Yapılandırması (Faz 12 — Tüm Servisler)
 # ==============================================================================
 
 global:
@@ -13,7 +11,36 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
-  # Faz 1+ itibarıyla KALKAN servisleri buraya eklenecektir:
-  # - job_name: "kalkan-services"
-  #   static_configs:
-  #     - targets: ["host.docker.internal:8001"]
+  - job_name: "kalkan-go-edge"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "kalkan-api-gateway:8080"
+          - "kalkan-telemetry-gateway:8084"
+
+  - job_name: "kalkan-python-rust-services"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "kalkan-sensor-ingest:8001"
+          - "kalkan-dsp-svc:8002"
+          - "kalkan-detector-svc:8003"
+          - "kalkan-classifier-svc:8004"
+          - "kalkan-anomaly-svc:8005"
+          - "kalkan-propagation-svc:8006"
+          - "kalkan-optimizer-svc:8007"
+          - "kalkan-netsim-svc:8008"
+
+  - job_name: "kalkan-java-spring-services"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - "kalkan-spectrum-query-svc:8082"
+          - "kalkan-scenario-svc:8085"
+          - "kalkan-mission-orchestrator:8086"
+
+  - job_name: "kalkan-dotnet-alert"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "kalkan-alert-svc:8083"

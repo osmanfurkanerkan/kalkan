@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kalkan
+description: KALKAN Spectrum-Aware Tactical Communications & Relay Planning Platform (5-Language Microservices)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

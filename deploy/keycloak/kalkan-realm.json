@@ -1,0 +1,41 @@
+{
+  "realm": "kalkan",
+  "enabled": true,
+  "displayName": "KALKAN C2 Platform",
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "viewer",
+        "description": "Salt okunur harita, spektrogram ve alarm goruntuleyici"
+      },
+      {
+        "name": "operator",
+        "description": "Alarm ACK/RESOLVE ve role plani onaylama/reddetme yetkisi (Human-in-the-Loop)"
+      },
+      {
+        "name": "admin",
+        "description": "Senaryo olusturma, guncelleme ve sistem kural yonetimi"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kalkan-c2",
+      "name": "KALKAN C2 Web Arayuzu",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:3001/*", "http://localhost:8080/*"],
+      "webOrigins": ["+"]
+    },
+    {
+      "clientId": "kalkan-gateway",
+      "name": "KALKAN API Gateway",
+      "enabled": true,
+      "bearerOnly": true,
+      "protocol": "openid-connect"
+    }
+  ]
+}

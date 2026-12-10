@@ -1,0 +1,54 @@
+{
+  "uid": "kalkan-overview-v1",
+  "title": "KALKAN — Sistem Sağlığı, Spektrum, Telemetri ve Saga Panosu",
+  "tags": ["kalkan", "microservices", "faz12"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "1. API Gateway RED — İstek & Hata Oranı",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "rate(kalkan_gateway_requests_total[1m])", "legendFormat": "Toplam İstek/sn" },
+        { "expr": "rate(kalkan_gateway_auth_rejected_total[1m])", "legendFormat": "401 Yetkisiz/sn" },
+        { "expr": "rate(kalkan_gateway_rate_limited_total[1m])", "legendFormat": "429 Hız Sınırı/sn" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "2. Modül A — Spektrum & DSP İşleme Hızı",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "rate(kalkan_dsp_blocks_processed_total[1m])", "legendFormat": "DSP Blok/sn" },
+        { "expr": "rate(kalkan_detector_frames_total[1m])", "legendFormat": "YOLO Kare/sn" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "3. Modül B — Go Telemetri Akışı & Geri Basınç",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "rate(kalkan_telemetry_accepted_total[1m])", "legendFormat": "Kabul/sn" },
+        { "expr": "rate(kalkan_telemetry_rejected_total[1m])", "legendFormat": "Sıçrama Red/sn" },
+        { "expr": "rate(kalkan_telemetry_backpressure_dropped_total[1m])", "legendFormat": "429 Düşen/sn" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "4. Planlama Saga, Optimizasyon (GA/PPO) & Redis Cache",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "kalkan_saga_completed_total", "legendFormat": "Saga {{outcome}}" },
+        { "expr": "kalkan_optimizer_runs_total", "legendFormat": "Optimizer {{algorithm}}" },
+        { "expr": "kalkan_scenario_cache_hits_total", "legendFormat": "Redis Cache Hit" }
+      ]
+    }
+  ]
+}

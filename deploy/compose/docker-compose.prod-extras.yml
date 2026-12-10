@@ -1,0 +1,41 @@
+# ==============================================================================
+# KALKAN — Üretime Hazırlık Ek Yığını (Keycloak + Jaeger OTLP + Loki)
+# Kullanım: docker compose --env-file .env -f deploy/compose/docker-compose.yml \
+#           -f deploy/compose/docker-compose.prod-extras.yml up -d
+# ==============================================================================
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: kalkan-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change_me_local_dev}
+    ports:
+      - "8090:8080"
+    volumes:
+      - ../keycloak/kalkan-realm.json:/opt/keycloak/data/import/kalkan-realm.json:ro
+    networks:
+      - kalkan-net
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.63
+    container_name: kalkan-jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    networks:
+      - kalkan-net
+
+  loki:
+    image: grafana/loki:3.3.1
+    container_name: kalkan-loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    networks:
+      - kalkan-net

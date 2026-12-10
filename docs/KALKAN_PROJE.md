@@ -1681,7 +1681,7 @@ TDL-PLAN (kurgusal zaman dilimli veri bağı simülatörü) veya KOPUKAĞ (kesin
 | C. Kong | Eklenti zengin |
 | D. Traefik | K8s ile çok kolay |
 
-**Önerim:** A ile başla; Faz 12'de B'ye geçmek iyi bir öğrenme olur.
+**Karar: Go 1.23 Kenar API Gateway (`services/api-gateway`, JWT/RBAC + Redis rate limit + W3C `traceparent`) + Keycloak Realm + K8s Ingress (ADR-011).**
 
 ### D-04: Arayüz (c2-ui)
 

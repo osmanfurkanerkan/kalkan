@@ -11,7 +11,7 @@ DOCKER       := $(shell command -v docker 2>/dev/null || echo /Applications/Dock
 COMPOSE_FILE := deploy/compose/docker-compose.yml
 ENV_FILE     := .env
 
-.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e build-propagation test-propagation build-optimizer test-optimizer faz9-bench build-netsim test-netsim build-orchestrator test-orchestrator faz10-mvp2
+.PHONY: help up down restart status logs clean kafka-smoke db-check proto-check build-sensor-ingest test-sensor-ingest build-signal-sim test-signal-sim faz1-e2e build-spectrum-query test-spectrum-query faz2-e2e build-dsp test-dsp faz3-e2e build-ml test-ml ml-train-eval build-detector test-detector faz4-e2e build-classifier test-classifier ml-train-classifier build-anomaly test-anomaly faz5-e2e build-alert test-alert build-ui faz6-mvp1 build-dsp-rs test-dsp-rs bench-dsp-rs build-sensor-ingest-rs test-sensor-ingest-rs faz7-rust-e2e build-telemetry test-telemetry build-scenario test-scenario build-unit-sim test-unit-sim faz8-e2e build-propagation test-propagation build-optimizer test-optimizer faz9-bench build-netsim test-netsim build-orchestrator test-orchestrator faz10-mvp2 build-gateway test-gateway helm-lint chaos-nfr07
 
 help: ## Kullanılabilir komutları listeler
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -346,3 +346,23 @@ faz10-mvp2: build-telemetry build-scenario build-unit-sim build-propagation buil
 	$(DOCKER) run -d --name kalkan-optimizer-svc --network kalkan-net -p 8007:8007 -e PROPAGATION_SVC_URL=http://kalkan-propagation-svc:8006 kalkan-optimizer-svc:dev
 	$(DOCKER) run -d --name kalkan-netsim-svc --network kalkan-net -p 8008:8008 kalkan-netsim-svc:dev
 	$(DOCKER) run -d --name kalkan-mission-orchestrator --network kalkan-net -p 8086:8086 -e POSTGRES_HOST=postgres -e REDIS_HOST=redis -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 -e SCENARIO_SVC_URL=http://kalkan-scenario-svc:8085 -e PROPAGATION_SVC_URL=http://kalkan-propagation-svc:8006 -e OPTIMIZER_SVC_URL=http://kalkan-optimizer-svc:8007 -e NETSIM_SVC_URL=http://kalkan-netsim-svc:8008 kalkan-mission-orchestrator:dev
+
+build-gateway: ## api-gateway (Go 1.23 JWT/RBAC + Redis Rate Limit + Trace) Docker imajını derler
+	$(DOCKER) build -t kalkan-api-gateway:dev -f services/api-gateway/Dockerfile .
+
+test-gateway: ## api-gateway Go birim testlerini çalıştırır
+	$(DOCKER) run --rm \
+		-v "$(CURDIR)/services/api-gateway:/workspace" \
+		-v kalkan_go_cache:/go/pkg/mod \
+		-w /workspace \
+		golang:1.23-alpine \
+		go test -v ./...
+
+helm-lint: ## deploy/helm/kalkan Kubernetes Helm v3 chart'ını doğrular
+	$(DOCKER) run --rm \
+		-v "$(CURDIR)/deploy/helm/kalkan:/chart:ro" \
+		alpine/helm:3.16.3 lint /chart
+
+chaos-nfr07: ## NFR-07 Kaos testi: scenario-svc öldürülürken 0 veri kaybını doğrular
+	chmod +x tools/chaos/test_resilience_nfr07.sh
+	DOCKER="$(DOCKER)" ./tools/chaos/test_resilience_nfr07.sh

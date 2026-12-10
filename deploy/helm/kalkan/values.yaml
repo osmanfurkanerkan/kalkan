@@ -1,0 +1,184 @@
+global:
+  namespace: kalkan
+  imagePullPolicy: IfNotPresent
+  kafkaBootstrapServers: "kalkan-kafka:9092"
+  postgresHost: "kalkan-postgres"
+  redisAddr: "kalkan-redis:6379"
+  minioEndpoint: "http://kalkan-minio:9000"
+  otlpEndpoint: "http://kalkan-jaeger:4317"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: kalkan.local
+
+services:
+  api-gateway:
+    image: kalkan-api-gateway:dev
+    replicas: 2
+    port: 8080
+    healthPath: /health
+    cpuRequest: "50m"
+    memRequest: "32Mi"
+    cpuLimit: "250m"
+    memLimit: "128Mi"
+    hpa:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 70
+
+  sensor-ingest-rs:
+    image: kalkan-sensor-ingest-rs:dev
+    replicas: 1
+    port: 8001
+    healthPath: /health
+    cpuRequest: "100m"
+    memRequest: "48Mi"
+    cpuLimit: "500m"
+    memLimit: "192Mi"
+
+  dsp-svc-rs:
+    image: kalkan-dsp-svc-rs:dev
+    replicas: 2
+    port: 8002
+    healthPath: /health
+    cpuRequest: "200m"
+    memRequest: "64Mi"
+    cpuLimit: "1000m"
+    memLimit: "256Mi"
+    hpa:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      targetCPUUtilizationPercentage: 65
+
+  detector-svc:
+    image: kalkan-detector-svc:dev
+    replicas: 1
+    port: 8003
+    healthPath: /health
+    cpuRequest: "250m"
+    memRequest: "256Mi"
+    cpuLimit: "1000m"
+    memLimit: "512Mi"
+    hpa:
+      enabled: true
+      minReplicas: 1
+      maxReplicas: 4
+      targetCPUUtilizationPercentage: 70
+
+  classifier-svc:
+    image: kalkan-classifier-svc:dev
+    replicas: 1
+    port: 8004
+    healthPath: /health
+    cpuRequest: "100m"
+    memRequest: "128Mi"
+    cpuLimit: "500m"
+    memLimit: "256Mi"
+
+  anomaly-svc:
+    image: kalkan-anomaly-svc:dev
+    replicas: 1
+    port: 8005
+    healthPath: /health
+    cpuRequest: "50m"
+    memRequest: "64Mi"
+    cpuLimit: "250m"
+    memLimit: "192Mi"
+
+  spectrum-query-svc:
+    image: kalkan-spectrum-query-svc:dev
+    replicas: 1
+    port: 8082
+    healthPath: /actuator/health
+    cpuRequest: "200m"
+    memRequest: "320Mi"
+    cpuLimit: "750m"
+    memLimit: "512Mi"
+
+  alert-svc:
+    image: kalkan-alert-svc:dev
+    replicas: 1
+    port: 8083
+    healthPath: /health
+    cpuRequest: "150m"
+    memRequest: "192Mi"
+    cpuLimit: "500m"
+    memLimit: "384Mi"
+
+  telemetry-gateway:
+    image: kalkan-telemetry-gateway:dev
+    replicas: 2
+    port: 8084
+    healthPath: /health
+    cpuRequest: "50m"
+    memRequest: "32Mi"
+    cpuLimit: "300m"
+    memLimit: "128Mi"
+    hpa:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 70
+
+  scenario-svc:
+    image: kalkan-scenario-svc:dev
+    replicas: 1
+    port: 8085
+    healthPath: /actuator/health
+    cpuRequest: "200m"
+    memRequest: "384Mi"
+    cpuLimit: "800m"
+    memLimit: "640Mi"
+
+  propagation-svc:
+    image: kalkan-propagation-svc:dev
+    replicas: 1
+    port: 8006
+    healthPath: /health
+    cpuRequest: "100m"
+    memRequest: "96Mi"
+    cpuLimit: "500m"
+    memLimit: "256Mi"
+
+  optimizer-svc:
+    image: kalkan-optimizer-svc:dev
+    replicas: 1
+    port: 8007
+    healthPath: /health
+    cpuRequest: "100m"
+    memRequest: "96Mi"
+    cpuLimit: "500m"
+    memLimit: "256Mi"
+
+  netsim-svc:
+    image: kalkan-netsim-svc:dev
+    replicas: 1
+    port: 8008
+    healthPath: /health
+    cpuRequest: "100m"
+    memRequest: "96Mi"
+    cpuLimit: "500m"
+    memLimit: "256Mi"
+
+  mission-orchestrator:
+    image: kalkan-mission-orchestrator:dev
+    replicas: 2
+    port: 8086
+    healthPath: /actuator/health
+    cpuRequest: "200m"
+    memRequest: "320Mi"
+    cpuLimit: "750m"
+    memLimit: "512Mi"
+
+  c2-ui:
+    image: kalkan-c2-ui:dev
+    replicas: 1
+    port: 3001
+    healthPath: /
+    cpuRequest: "100m"
+    memRequest: "192Mi"
+    cpuLimit: "400m"
+    memLimit: "384Mi"

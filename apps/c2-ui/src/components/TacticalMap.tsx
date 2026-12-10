@@ -52,9 +52,10 @@ export default function TacticalMap({
       zoomControl: true,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 18,
+    // [NEDEN] API anahtarı gerektirmeyen standart OpenStreetMap katmanı + CSS koyu taktik filtre
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
     }).addTo(map);
 
     layerRef.current = L.layerGroup().addTo(map);
